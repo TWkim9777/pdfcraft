@@ -84,3 +84,20 @@
 	This tool is already on the toolbar, grouped with other tools. To remove it, close this drawer, pick the tool from its group on the toolbar, then reopen the drawer and drag the tool's button into this list.	이미 도구 막대에 다른 도구와 묶여 있어요. 빼려면 이 창을 닫고 도구 막대의 묶음에서 이 도구를 고른 뒤, 창을 다시 열어 도구 버튼을 이 목록으로 끌어다 놓으세요.
 	Tear Off Group	묶음 떼어 내기
 	Drawer Menu	창 메뉴
+# 0.23.1-kr3: 환경설정·도구·상태 문구 보강 및 자연스러운 한국어 다듬기
+	Navigation rail side	옆 막대 위치
+	Page navigation controls	페이지 이동 도구
+	In the rail	옆 막대 안
+	In a bar at the top	위쪽 막대
+	Recent files to keep	최근 파일 개수
+	Lowering this forgets the oldest files. At 0 there is no list.	줄이면 오래된 파일부터 목록에서 빠집니다. 0이면 목록을 남기지 않습니다.
+	Show a basic title bar for the window buttons instead of the tab strip.	탭 줄 대신 창 버튼용 기본 제목 표시줄을 씁니다.
+	Reset Section	이 항목 기본값으로
+	Coming soon	준비 중
+	Check for updates when PdfCraft starts	시작할 때 업데이트 확인
+	Reload documents when their files change on disk	파일이 바뀌면 문서 다시 불러오기
+	Restore the last view (page, zoom and page display) when a document is opened again	문서를 다시 열 때 마지막 보기(페이지·배율·보기 방식) 유지
+	Show a notice when a document is secured	보안이 걸린 문서를 열 때 알림 표시
+	Show validation marks over signed signatures	전자서명 위에 유효성 표시
+	Edit toolbar	도구 막대 편집
+	Toolbar	도구 막대
