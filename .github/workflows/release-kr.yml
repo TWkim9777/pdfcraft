@@ -22,29 +22,54 @@ jobs:
           git clone https://github.com/storytold/craft-i18n.git "$env:RUNNER_TEMP/craft-i18n"
           git -C "$env:RUNNER_TEMP/craft-i18n" checkout $rev
           if (Test-Path "locales/ko/pdfcraft.tsv") {
-            $existing = Get-Content "$env:RUNNER_TEMP/craft-i18n/locales/ko/pdfcraft.tsv" -Encoding UTF8
-            $seen = @{}
-            foreach ($line in $existing) {
-              if ($line -and -not $line.StartsWith("#")) {
-                $cols = $line -split "`t"
-                if ($cols.Count -ge 2) { $seen["$($cols[0])`t$($cols[1])"] = $true }
-              }
-            }
-            $toAdd = @()
-            foreach ($line in (Get-Content "locales/ko/pdfcraft.tsv" -Encoding UTF8)) {
-              if (-not $line -or $line.StartsWith("#")) { continue }
-              $cols = $line -split "`t"
+            $upstreamPath = "$env:RUNNER_TEMP/craft-i18n/locales/ko/pdfcraft.tsv"
+            $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+            $upstreamLines = if (Test-Path $upstreamPath) { [System.IO.File]::ReadAllLines($upstreamPath, $utf8NoBom) } else { @() }
+            $localLines = [System.IO.File]::ReadAllLines((Resolve-Path "locales/ko/pdfcraft.tsv").Path, $utf8NoBom)
+
+            $overrideMap = @{}
+            $overrideOrder = New-Object System.Collections.Generic.List[string]
+            foreach ($line in $localLines) {
+              if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith("#")) { continue }
+              $cols = $line -split "`t", 3
               if ($cols.Count -ge 3) {
                 $key = "$($cols[0])`t$($cols[1])"
-                if (-not $seen.ContainsKey($key)) {
-                  $toAdd += $line
-                  $seen[$key] = $true
-                }
+                if (-not $overrideMap.ContainsKey($key)) { $overrideOrder.Add($key) }
+                $overrideMap[$key] = $line
               }
             }
-            if ($toAdd.Count -gt 0) {
-              Add-Content -Path "$env:RUNNER_TEMP/craft-i18n/locales/ko/pdfcraft.tsv" -Value $toAdd -Encoding UTF8
+
+            $usedKeys = @{}
+            $merged = New-Object System.Collections.Generic.List[string]
+            $replaced = 0
+            foreach ($line in $upstreamLines) {
+              if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith("#")) {
+                $merged.Add($line)
+                continue
+              }
+              $cols = $line -split "`t", 3
+              if ($cols.Count -ge 2) {
+                $key = "$($cols[0])`t$($cols[1])"
+                if ($overrideMap.ContainsKey($key)) {
+                  $merged.Add($overrideMap[$key])
+                  $usedKeys[$key] = $true
+                  $replaced++
+                  continue
+                }
+              }
+              $merged.Add($line)
             }
+
+            $added = 0
+            foreach ($key in $overrideOrder) {
+              if (-not $usedKeys.ContainsKey($key)) {
+                $merged.Add($overrideMap[$key])
+                $added++
+              }
+            }
+
+            [System.IO.File]::WriteAllLines($upstreamPath, $merged, $utf8NoBom)
+            Write-Host "덮어쓴 줄 ${replaced}개, 새로 넣은 줄 ${added}개"
           }
           echo "CRAFT_I18N_DIR=$env:RUNNER_TEMP/craft-i18n" >> $env:GITHUB_ENV
 
