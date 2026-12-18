@@ -70,10 +70,13 @@ jobs:
           foreach ($line in Get-Content Cargo.toml) {
             if ($line -match '^\s*version\s*=\s*"([^"]+)"') { $ver = $Matches[1]; break }
           }
+          # 한국어판 번호: 원본 버전과 헷갈리지 않게 "원본버전-krN"으로 붙인다 (packaging/windows/kr-release.txt).
+          $kr = (Get-Content packaging/windows/kr-release.txt -Raw).Trim()
+          if ($kr) { $ver = "$ver-kr$kr" }
           $sha = "${env:GITHUB_SHA}".Substring(0, 7)
           $date = Get-Date -Format "yyyyMMdd"
           echo "ver=$ver" >> $env:GITHUB_OUTPUT
-          echo "tag=v$ver-kr.$date.$sha" >> $env:GITHUB_OUTPUT
+          echo "tag=v$ver.$date.$sha" >> $env:GITHUB_OUTPUT
 
       - name: 포터블 ZIP 및 사용자 계정용 설치 파일(Setup.exe) 패키징
         shell: pwsh
@@ -98,6 +101,8 @@ jobs:
             ### 다운로드
             1. **사용자 설치 파일 (`pdfcraft-kr-*-setup.exe`)**: 관리자 권한 없이 현재 계정에 설치되며 시작 메뉴 등록, 제어판 제거, 윈도우 `.pdf` 기본 앱 설정이 가능합니다.
             2. **포터블 압축 파일 (`pdfcraft-kr-*-portable.zip`)**: 설치가 막힌 환경에서 압축만 풀고 `pdfcraft.exe`를 실행하면 됩니다.
+
+            원본(ArtCraft) 업데이트 확인은 꺼 두었습니다. 원본 설치 파일을 실행하면 한국어판을 덮어쓰니 이 페이지의 파일만 쓰세요.
           files: |
             dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-setup.exe
             dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-portable.zip
