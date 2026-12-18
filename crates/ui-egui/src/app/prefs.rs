@@ -296,6 +296,9 @@ impl PdfCraftApp {
     fn apply_hotbar(&mut self, s: &settings::Hotbar) {
         if let Some(tools) = &s.tools {
             self.hotbar.tools = tools.clone();
+            if !tools.is_empty() {
+                self.hotbar.kr_defaults_applied = true;
+            }
         }
     }
 
@@ -365,8 +368,9 @@ impl PdfCraftApp {
             self.reload_changed_files = on;
         }
         self.last_update_prompt_day = s.last_update_prompt_day;
-        if let Some(on) = s.update_check_at_start {
-            self.update_check_at_start = on;
+        if let Some(_on) = s.update_check_at_start {
+            // 한국어판은 원본 자동 업데이트 확인을 항상 끕니다.
+            self.update_check_at_start = false;
         }
         if let Some(on) = s.show_secured_notice {
             self.show_secured_notice = on;

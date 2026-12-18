@@ -44,6 +44,9 @@ pub(crate) struct Hotbar {
     pub(crate) layout_width: Option<f32>,
     /// The commands the user put on the toolbar, in order.
     pub tools: Vec<String>,
+    /// 한국어판 기본 도구 막대 7종을 최초 1회 채웠는지 여부.
+    #[serde(default)]
+    pub kr_defaults_applied: bool,
     /// The tool each slot showed last.
     #[serde(skip)]
     last_used: LastUsed<String>,
@@ -58,17 +61,44 @@ pub(crate) struct Hotbar {
     rail_last_used: Tracked<LastUsed<String>>,
 }
 
+/// 한국어판 기본 사용자 도구 막대 목록.
+const KR_DEFAULT_TOOLS: &[&str] = &[
+    "seal.kr",
+    "comment.stamp",
+    "page.combine",
+    "page.organize",
+    "page.extract",
+    "page.rotate",
+    "print.dialog",
+];
+
+fn kr_default_tools() -> Vec<String> {
+    KR_DEFAULT_TOOLS.iter().map(|s| (*s).to_owned()).collect()
+}
+
+fn is_valid_hotbar_command(id: &str) -> bool {
+    id == "seal.kr" || command(id).is_some()
+}
+
 impl Hotbar {
+    /// 최초 실행 시(아직 기본값을 넣지 않았고 사용자 도구가 비어 있을 때) 한국어판 기본 도구 7종을 채웁니다.
+    pub fn ensure_kr_defaults(&mut self) {
+        if !self.kr_defaults_applied && self.tools.is_empty() {
+            self.tools = kr_default_tools();
+            self.kr_defaults_applied = true;
+        }
+    }
+
     /// Drops tool ids the command registry no longer has, and duplicates.
     pub fn normalize(&mut self) {
         let mut seen = std::collections::HashSet::new();
-        self.tools.retain(|id| command(id).is_some() && seen.insert(id.clone()));
+        self.tools.retain(|id| is_valid_hotbar_command(id) && seen.insert(id.clone()));
     }
 
     /// Parse and validate a comma-separated list of command identifiers for the hotbar.
     pub fn set_tools(&mut self, value: &str) -> Result<(), String> {
         let tools: Vec<String> = value.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
-        if let Some(id) = tools.iter().find(|id| command(id).is_none()) {
+        if let Some(id) = tools.iter().find(|id| !is_valid_hotbar_command(id)) {
             return Err(format!("Unknown hotbar command: {id}"));
         }
         self.tools = tools;
@@ -215,6 +245,7 @@ fn keep_rail_model(app: &mut PdfCraftApp, (slots, last_used): (Tracked<Vec<ToolS
 
 /// Measures the toolbar and active tool controls so the dock gives the rail its full height.
 pub(crate) fn measure_rail(app: &mut PdfCraftApp, ui: &egui::Ui, width: f32) -> f32 {
+    app.hotbar.ensure_kr_defaults();
     app.hotbar.normalize();
     let model = take_rail_model(app);
     let current = current_tool(app);
@@ -251,6 +282,7 @@ fn open_picker(
 /// Shows the toolbar's rail in the width `ui` has left, with the active tool's controls under it, and applies what
 /// the user did: a drawer pick runs its command, a drawer edit changes the tool list.
 pub(crate) fn show_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+    app.hotbar.ensure_kr_defaults();
     app.hotbar.normalize();
     let model = take_rail_model(app);
     show_rail_over(app, ui, &model.0, &model.1);
@@ -290,7 +322,8 @@ fn show_rail_over(app: &mut PdfCraftApp, ui: &mut egui::Ui, toolbar: &Tracked<Ve
         drawer = drawer.opened_by(opener);
     }
     let drawer = drawer.show(ui);
-    let defaults = slots_with(app, &[]);
+    let built_ins = slots_with(app, &[]);
+    let defaults = slots_with(app, &kr_default_tools());
     let mut edited: Option<Vec<ToolSlot<String>>> = None;
     for edit in &drawer.edits {
         let base = edited.as_deref().unwrap_or(toolbar);
@@ -300,10 +333,11 @@ fn show_rail_over(app: &mut PdfCraftApp, ui: &mut egui::Ui, toolbar: &Tracked<Ve
         // Built-in slots are not the user's list; only commands the registry has are kept.
         app.hotbar.tools = edited
             .iter()
-            .filter(|slot| !defaults.iter().any(|built_in| built_in.id == slot.id))
+            .filter(|slot| !built_ins.iter().any(|built_in| built_in.id == slot.id))
             .flat_map(|slot| slot.tools.iter())
             .map(|tool| tool.id.clone())
             .collect();
+        app.hotbar.kr_defaults_applied = true;
         app.hotbar.normalize();
     }
     if let Some(id) = drawer.select {
