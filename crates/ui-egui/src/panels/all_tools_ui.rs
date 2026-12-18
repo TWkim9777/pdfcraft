@@ -98,7 +98,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             let mut spans = Vec::new();
             for category in TOOL_CATEGORIES {
                 let start = shown.len();
-                shown.extend(category.groups.iter().filter_map(|id| catalog::group(id)).filter_map(|g| matches(&matcher, g).map(|m| (g, m))));
+                shown.extend(category.groups.iter().filter(|id| !crate::menus::HIDDEN_KR_GROUPS.contains(id)).filter_map(|id| catalog::group(id)).filter_map(|g| matches(&matcher, g).map(|m| (g, m))));
                 if shown.len() > start {
                     spans.push((start, shown.len() - start, tl!(category.label).to_owned()));
                 }

@@ -102,7 +102,11 @@ fn tool_row(g: &'static ToolGroup, pinned: bool) -> ListRow<'static> {
     row.tooltip(tip)
 }
 
-fn visible_tools(expanded: bool) -> &'static [ToolGroup] {
+fn visible_tools(expanded: bool) -> Vec<&'static ToolGroup> {
+    let filtered: Vec<&'static ToolGroup> = TOOL_GROUPS.iter().filter(|g| !crate::menus::HIDDEN_KR_GROUPS.contains(&g.id)).collect();
+    if expanded { filtered } else { filtered.into_iter().take(COLLAPSED_TOOLS).collect() }
+}
+#[allow(dead_code)] fn _unused_upstream_visible_tools(expanded: bool) -> &'static [ToolGroup] {
     if expanded { TOOL_GROUPS } else { &TOOL_GROUPS[..COLLAPSED_TOOLS.min(TOOL_GROUPS.len())] }
 }
 
@@ -143,12 +147,12 @@ fn all_tools_body(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     for event in out.events {
         match event {
             CollectionEvent::Activate(at) => {
-                if let Some(g) = TOOL_GROUPS.get(at) {
+                if let Some(g) = shown.get(at) {
                     app.select_tool(ui.ctx(), g.id);
                 }
             }
             CollectionEvent::Item(at, RowEvent::Trailing { part, .. }) if part == PIN => {
-                if let Some(g) = TOOL_GROUPS.get(at) {
+                if let Some(g) = shown.get(at) {
                     app.toggle_pin_tool(g.id);
                 }
             }

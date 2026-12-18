@@ -55,10 +55,17 @@ fn craft_i18n() -> String {
             }
         },
         None => {
-            if required {
-                println!("cargo::error=CRAFT_I18N_REQUIRED=1 but CRAFT_I18N_DIR is unset: a release must embed the translations");
+            let local_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../locales");
+            if let Ok(abs) = local_dir.canonicalize() {
+                // Windows canonicalize()의 \\?\ 접두어 제거 (include_str! 호환)
+                let clean = abs.to_str().and_then(|s| s.strip_prefix(r"\\?\")).map_or(abs.clone(), std::path::PathBuf::from);
+                locales(&clean).unwrap_or_default()
+            } else {
+                if required {
+                    println!("cargo::error=CRAFT_I18N_REQUIRED=1 but CRAFT_I18N_DIR is unset: a release must embed the translations");
+                }
+                Vec::new()
             }
-            Vec::new()
         }
     };
     let mut o = String::from("/// (locale, shared catalog, PdfCraft's catalog), one entry per locale; `\"\"` for a missing file.\n");

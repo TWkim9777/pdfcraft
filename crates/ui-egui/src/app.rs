@@ -493,6 +493,7 @@ impl PdfCraftApp {
             organize_zoom: 1.0,
             image_import: None,
             custom_stamps: Vec::new(),
+            seal_kr: Default::default(),
             stamp_dialog: None,
             optimize_run: None,
             scan_clean_draft: scan_clean_ui::ScanCleanDraft::default(),
@@ -698,6 +699,7 @@ impl PdfCraftApp {
             || self.js_dialog.is_some()
             || self.comment_props.is_some()
             || self.stamp_dialog.is_some()
+            || self.seal_kr.open
     }
 
     /// Show `msg` as a notice.

@@ -42,7 +42,11 @@ const ROTATE_CCW: &str = "view.rotate.ccw";
 
 /// The menu-only items: id, English label and the shortcut shown (the keys stay with the view). The
 /// zoom and rotate ids are registry commands; only Fit to height has no registry row.
+/// 한국어 개인용 편집기에서 숨길 고급/인쇄소 전용 도구 그룹 (코드는 삭제하지 않고 UI 목록에서만 숨김)
+pub(crate) const HIDDEN_KR_GROUPS: &[&str] = &["redact", "form", "print_production", "measure", "compare", "actions", "accessibility", "standards", "search_index", "javascript", "ai"];
+
 pub(crate) const EXTRA: &[(&str, &str, Option<Shortcut>)] = &[
+    ("seal.kr", "Seal Stamp…", Some(Shortcut::cmd_shift("I"))),
     (QUIT, "Quit", Some(Shortcut::cmd("Q"))),
     (CUT, "Cut", Some(Shortcut::cmd("X"))),
     (PASTE, "Paste", Some(Shortcut::cmd("V"))),
@@ -210,6 +214,7 @@ const FILL: &[(&str, &str)] = &[
     ("sign.fill.initials", "Initials"),
 ];
 const SIGN: &[&str] = &[
+    "seal.kr",
     SEP,
     "sign.fill.signature.change",
     "sign.fill.initials.change",
@@ -486,7 +491,7 @@ impl PdfCraftApp {
     fn tools_menu(&self, used: &[&str], mac: bool, windows: bool) -> Vec<Node> {
         TOOL_GROUPS
             .iter()
-            .filter(|g| g.availability == Availability::Ready)
+            .filter(|g| g.availability == Availability::Ready && !HIDDEN_KR_GROUPS.contains(&g.id))
             .map(|group| {
                 let mut nodes = Vec::new();
                 let mut seen: Vec<&str> = Vec::new();

@@ -19,6 +19,7 @@ use craft::theme::ModeChoice;
 
 /// Commands only the catalog knows: id, English label and icon. Their handlers are the board's.
 pub(crate) const CATALOG_ONLY: &[(&str, &str, &str)] = &[
+    ("seal.kr", "Seal Stamp…", "stamp"),
     ("app.theme", "Switch theme", "moon"),
     ("home.unpin_tool", "Unpin tool", "pin-off"),
     ("form.calculation_order.back", "Back to Prepare a form", "chevron_left"),

@@ -1,0 +1,103 @@
+name: Release Korean PDFCraft
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - name: 저장소 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 원본 다국어 카탈로그(craft-i18n) 체크아웃 및 한국어 번역 병합
+        shell: pwsh
+        run: |
+          $rev = (Get-Content craft-i18n.rev -Raw).Trim()
+          git clone https://github.com/storytold/craft-i18n.git "$env:RUNNER_TEMP/craft-i18n"
+          git -C "$env:RUNNER_TEMP/craft-i18n" checkout $rev
+          if (Test-Path "locales/ko/pdfcraft.tsv") {
+            $existing = Get-Content "$env:RUNNER_TEMP/craft-i18n/locales/ko/pdfcraft.tsv" -Encoding UTF8
+            $seen = @{}
+            foreach ($line in $existing) {
+              if ($line -and -not $line.StartsWith("#")) {
+                $cols = $line -split "`t"
+                if ($cols.Count -ge 2) { $seen["$($cols[0])`t$($cols[1])"] = $true }
+              }
+            }
+            $toAdd = @()
+            foreach ($line in (Get-Content "locales/ko/pdfcraft.tsv" -Encoding UTF8)) {
+              if (-not $line -or $line.StartsWith("#")) { continue }
+              $cols = $line -split "`t"
+              if ($cols.Count -ge 3) {
+                $key = "$($cols[0])`t$($cols[1])"
+                if (-not $seen.ContainsKey($key)) {
+                  $toAdd += $line
+                  $seen[$key] = $true
+                }
+              }
+            }
+            if ($toAdd.Count -gt 0) {
+              Add-Content -Path "$env:RUNNER_TEMP/craft-i18n/locales/ko/pdfcraft.tsv" -Value $toAdd -Encoding UTF8
+            }
+          }
+          echo "CRAFT_I18N_DIR=$env:RUNNER_TEMP/craft-i18n" >> $env:GITHUB_ENV
+
+      - name: Rust 1.95+ 툴체인 설치
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cargo 빌드 캐시
+        uses: Swatinem/rust-cache@v2
+
+      - name: Windows 릴리스 바이너리 빌드
+        env:
+          RUSTFLAGS: "-C target-feature=+crt-static"
+        run: cargo build --release --target x86_64-pc-windows-msvc -p pdfcraft -p pdfcraft-cli
+
+      - name: 버전 및 릴리스 태그 계산
+        id: meta
+        shell: pwsh
+        run: |
+          $ver = "0.23.1"
+          foreach ($line in Get-Content Cargo.toml) {
+            if ($line -match '^\s*version\s*=\s*"([^"]+)"') { $ver = $Matches[1]; break }
+          }
+          $sha = "${env:GITHUB_SHA}".Substring(0, 7)
+          $date = Get-Date -Format "yyyyMMdd"
+          echo "ver=$ver" >> $env:GITHUB_OUTPUT
+          echo "tag=v$ver-kr.$date.$sha" >> $env:GITHUB_OUTPUT
+
+      - name: 포터블 ZIP 및 사용자 계정용 설치 파일(Setup.exe) 패키징
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/portable | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/pdfcraft.exe dist/portable/
+          Copy-Item target/x86_64-pc-windows-msvc/release/pdfcraft-cli.exe dist/portable/
+          Copy-Item packaging/windows/portable.txt dist/portable/
+          Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE dist/portable/
+          New-Item -ItemType Directory -Force -Path dist/portable/fonts | Out-Null
+          Copy-Item assets/fonts/OFL-*.txt dist/portable/fonts/
+          Compress-Archive -Path dist/portable/* -DestinationPath "dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-portable.zip" -Force
+
+          iscc "/DMyAppVersion=${{ steps.meta.outputs.ver }}" packaging/windows/pdfcraft-kr-user.iss
+
+      - name: GitHub Releases 업로드
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "PDF크래프트 한국어판 (${{ steps.meta.outputs.tag }})"
+          body: |
+            ### 다운로드
+            1. **사용자 설치 파일 (`pdfcraft-kr-*-setup.exe`)**: 관리자 권한 없이 현재 계정에 설치되며 시작 메뉴 등록, 제어판 제거, 윈도우 `.pdf` 기본 앱 설정이 가능합니다.
+            2. **포터블 압축 파일 (`pdfcraft-kr-*-portable.zip`)**: 설치가 막힌 환경에서 압축만 풀고 `pdfcraft.exe`를 실행하면 됩니다.
+          files: |
+            dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-setup.exe
+            dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-portable.zip

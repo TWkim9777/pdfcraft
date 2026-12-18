@@ -1,0 +1,45 @@
+@id	language.name	한국어
+@id	file.open	열기…
+@id	file.save	저장
+@id	file.save_as	다른 이름으로 저장…
+@id	file.close	닫기
+@id	file.close_all	모두 닫기
+@id	print.dialog	인쇄…
+@id	app.quit	종료
+@id	app.preferences	환경설정…
+@id	edit.undo	실행 취소
+@id	edit.redo	다시 실행
+@id	page.combine	PDF 합치기…
+@id	page.organize	페이지 정리(나누기·회전·삭제)
+@id	page.split	페이지 나누기…
+@id	page.extract	페이지 추출…
+@id	page.delete	페이지 삭제…
+@id	page.rotate	시계 방향 회전
+@id	page.rotate_ccw	반시계 방향 회전
+@id	page.number	페이지 번호 매기기…
+@id	optimize.reduce	용량 줄이기…
+@id	create.images	사진(JPG·PNG)으로 PDF 만들기…
+	File	파일
+	Edit	편집
+	View	보기
+	Pages	페이지
+	Sign	서명·인감
+	Window	창
+	Help	도움말
+	All tools	모든 도구
+	Convert	변환
+	E-Sign	서명·인감
+	Combine files	PDF 합치기
+	Organize pages	페이지 정리
+	Edit a PDF	PDF 편집
+	Create a PDF	PDF 만들기
+	Compress a PDF	PDF 용량 줄이기
+	Fill & Sign	채우기 및 서명
+	Add a stamp	도장·스탬프
+	Seal Stamp…	인감 날인…
+	Seal Stamp	인감 날인
+	Open file	파일 열기
+	Recommended tools	자주 쓰는 도구
+	Save	저장
+	Cancel	취소
+	Close	닫기

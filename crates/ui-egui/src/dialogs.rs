@@ -24,6 +24,7 @@ pub(crate) mod prompts;
 pub(crate) mod properties;
 pub(super) mod protect;
 pub(crate) mod rename_ui;
+pub(crate) mod seal_kr;
 pub(crate) mod shortcuts;
 pub(crate) mod signature;
 pub(super) mod standards_ui;

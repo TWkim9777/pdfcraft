@@ -273,6 +273,7 @@ impl PdfCraftApp {
                     self.open_preferences_at(page);
                 }
             }
+            "seal.kr" => crate::dialogs::seal_kr::open_dialog(self),
             "app.theme" => {
                 let next = match self.theme_preference {
                     ModeChoice::System => ModeChoice::Light,
