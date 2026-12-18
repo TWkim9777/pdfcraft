@@ -64,6 +64,9 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
     emoji.monochrome = noto_emoji();
     let fonts = UiFonts::new(&SCRIPTS)
         .app_face("JetBrainsMono", own_face(platform, "JetBrainsMono", JETBRAINS_MONO), std::slice::from_ref(&monospace))
+        .app_face("Pretendard", own_face(platform, "Pretendard", PRETENDARD_REGULAR), std::slice::from_ref(&proportional))
+        .app_face("Pretendard-Medium", own_face(platform, "Pretendard-Medium", PRETENDARD_MEDIUM), std::slice::from_ref(&medium))
+        .app_face("Pretendard-SemiBold", own_face(platform, "Pretendard-SemiBold", PRETENDARD_SEMIBOLD), std::slice::from_ref(&semibold))
         .app_face("Inter", own_face(platform, "Inter", pdfcraft_fonts::INTER_REGULAR), &[proportional.clone(), monospace.clone()])
         .app_face("Inter-Medium", own_face(platform, "Inter-Medium", INTER_MEDIUM), std::slice::from_ref(&medium))
         .app_face("Inter-SemiBold", own_face(platform, "Inter-SemiBold", INTER_SEMIBOLD), std::slice::from_ref(&semibold))
@@ -78,7 +81,7 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
         .craft_faces(pdfcraft_fonts::CRAFT_FONTS)
         .languages(&codes)
         .ui_language(lang.code())
-        .cjk_rows(CjkRows::Grow);
+        .cjk_rows(CjkRows::Fit);
     let fonts = match os_locale() {
         Some(locale) => fonts.os_locale(&locale),
         None => fonts,
@@ -89,6 +92,9 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
 const INTER_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/Inter-Medium.ttf");
 const INTER_SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf");
 const JETBRAINS_MONO: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
+const PRETENDARD_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Pretendard-Regular.otf");
+const PRETENDARD_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/Pretendard-Medium.otf");
+const PRETENDARD_SEMIBOLD: &[u8] = include_bytes!("../../../assets/fonts/Pretendard-SemiBold.otf");
 const NOTO_SANS_KR: &[u8] = include_bytes!("../../../assets/fonts/NotoSansKR-Regular.otf");
 
 /// The OS locale tag, which orders the regional Han faces when the interface language has none.
