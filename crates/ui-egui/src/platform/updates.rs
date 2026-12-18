@@ -13,7 +13,8 @@ use craft::update::updater::{Action, Status};
 use crate::PdfCraftApp;
 
 /// Where every PdfCraft release is listed.
-pub const RELEASES_PAGE: &str = "https://github.com/storytold/pdfcraft/releases";
+/// 한국어판: 원본 대신 이 포크의 릴리즈 목록.
+pub const RELEASES_PAGE: &str = "https://github.com/twkim9777/pdfcraft/releases";
 
 impl PdfCraftApp {
     /// Whether the app asks for a newer release on its first frame (off until the desktop app turns it on).
@@ -25,9 +26,7 @@ impl PdfCraftApp {
     /// Help ▸ Check for updates: ask for the latest release. The result dialog opens while the
     /// updater's status is not idle ([`Self::update_logic`]).
     pub fn check_for_updates(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        self.updater.check_now();
-        #[cfg(target_arch = "wasm32")]
+        // 한국어판: 내장 업데이트는 원본 배포판을 받아 설치하므로 쓰지 않고, 이 포크의 릴리즈 목록을 연다.
         self.open_url(RELEASES_PAGE);
     }
 

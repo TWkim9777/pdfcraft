@@ -801,7 +801,9 @@ fn app_creator<'a>(
             }
             set_taskbar_icon(window);
         }
-        app.set_startup_update_check(!is_nightly());
+        // 한국어판: 원본(storytold/ArtCraft) 릴리즈를 보고 업데이트 창을 띄우므로, 시작할 때 확인하지 않는다.
+        // 원본 업데이트를 설치하면 한국어판이 원본으로 바뀌기 때문이다.
+        app.set_startup_update_check(false);
         app.printer_source = Some(pdfcraft_ui_egui::system_printers());
         app.two_sided_source = Some(pdfcraft_ui_egui::system_two_sided());
         app.os_key_store_ids = cfg!(any(target_os = "macos", target_os = "windows"));
