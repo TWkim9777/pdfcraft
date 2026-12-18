@@ -183,6 +183,10 @@ fn state_of(app: &PdfCraftApp, ctx: &egui::Context, command: &CommandRef, gated:
     let enabled = enabled(app, ctx, command);
     // L-72: on a control whose label shows whole, the tooltip is the hint alone (with the chord), as production's.
     let mut state = CommandState::new().enabled(enabled).hint_alone(true);
+    // 한국어판: 도구 막대·툴팁·도구 막대 편집 창이 카탈로그의 영어 이름 대신 번역된 이름을 보이게 한다.
+    if let Some(label) = english_label(command) {
+        state = state.title(crate::i18n::menu_label(&command.id, label));
+    }
     if let Some(checked) = checked(app, command) {
         state = state.checked(checked);
     }
@@ -198,6 +202,21 @@ fn state_of(app: &PdfCraftApp, ctx: &egui::Context, command: &CommandRef, gated:
         state = state.marked(true).hint(tl!(hint));
     }
     state
+}
+
+/// The English label the catalog gives `command` (a registry command, a menu-only id, a catalog-only id or a side panel).
+fn english_label(command: &CommandRef) -> Option<&'static str> {
+    if let Some(spec) = engine::command(&command.id) {
+        return Some(spec.label);
+    }
+    if let Some((_, label, _)) = EXTRA.iter().find(|(id, ..)| *id == command.id) {
+        return Some(*label);
+    }
+    if menus::is_panel_command(&command.id) {
+        let panel = menus::panel(command)?;
+        return PANELS.iter().find(|(p, ..)| *p == panel).map(|(_, _, label)| *label);
+    }
+    CATALOG_ONLY.iter().find(|(id, ..)| *id == command.id).map(|(_, label, _)| *label)
 }
 
 /// The meaning of the content dot on a closed panel in the active document.

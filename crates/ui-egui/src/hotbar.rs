@@ -174,7 +174,8 @@ fn drawer_groups() -> Vec<DrawerGroup<String>> {
             if let Some(first) = name.get_mut(..1) {
                 first.make_ascii_uppercase();
             }
-            DrawerGroup::new(name, tools)
+            // 한국어판: 묶음 이름(View, Page…)도 번역해서 보인다.
+            DrawerGroup::new(crate::i18n::t(&name).to_owned(), tools)
         })
         .collect()
 }
