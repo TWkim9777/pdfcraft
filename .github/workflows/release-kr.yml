@@ -1,4 +1,4 @@
-﻿name: Release Korean PDFCraft
+name: Release Korean PDFCraft
 
 on:
   push:
@@ -128,7 +128,6 @@ jobs:
             2. **포터블 압축 파일 (`pdfcraft-kr-*-portable.zip`)**: 설치가 막힌 환경에서 압축만 풀고 `pdfcraft.exe`를 실행하면 됩니다.
 
             원본(ArtCraft) 업데이트 확인은 꺼 두었습니다. 원본 설치 파일을 실행하면 한국어판을 덮어쓰니 이 페이지의 파일만 쓰세요.
-            설치 뒤 .hwp/.hwpx 아이콘이 바뀌지 않으면 `ie4uinit.exe -show`를 실행해 아이콘 캐시를 새로 고치세요.
           files: |
             dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-setup.exe
             dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-portable.zip
