@@ -450,18 +450,16 @@ impl PageText {
         if !one_row
             && let Some((ac0, ac1)) = self.anchor_column_span(anchor, top, bottom)
         {
-            let lh_a = (a.rect[3] - a.rect[1]).max(1.0);
-            let pieces = self.cell_pieces_in_band(top, bottom);
-            let prev_col_x = pieces
-                .iter()
-                .filter(|&&(_, p1, _)| p1 < ac0 - lh_a * 0.5)
-                .map(|&(_, p1, _)| p1)
-                .fold(f32::NEG_INFINITY, f32::max);
-            let next_col_x = pieces
-                .iter()
-                .filter(|&&(p0, _, _)| p0 > ac1 + lh_a * 0.5)
-                .map(|&&(p0, _, _)| p0)
-                .fold(f32::INFINITY, f32::min);
+         let prev_col_x = pieces
+             .iter()
+             .filter(|p| p.1 < ac0 - lh_a * 0.5)
+             .map(|p| p.1)
+             .fold(f32::NEG_INFINITY, f32::max);
+         let next_col_x = pieces
+             .iter()
+             .filter(|p| p.0 > ac1 + lh_a * 0.5)
+             .map(|p| p.0)
+             .fold(f32::INFINITY, f32::min);
             let pointer_in_anchor_col = to_x > prev_col_x && to_x < next_col_x;
             let stray_col = h.rect[0] > ac1 + 1.0
                 || h.rect[2] < ac0 - 1.0
@@ -824,7 +822,7 @@ impl PageText {
         // Ignore a piece that bridges two mutually non-overlapping pieces in the band.
         let bridges_two = |(p0, p1): (f32, f32)| {
             let mut hit: Vec<(f32, f32)> = Vec::new();
-            for &(q0, q1, _) in &pieces {
+            for &(q0, q1, ref _m) in &pieces {
                 if (q0, q1) != (p0, p1) && q0.max(p0) < q1.min(p1) && q1 - q0 < (p1 - p0) * 0.85 {
                     if hit.iter().any(|&(h0, h1)| q0 > h1 || q1 < h0) {
                         return true;
@@ -835,7 +833,7 @@ impl PageText {
             false
         };
         for _ in 0..2 {
-            for &(p0, p1, _) in &pieces {
+            for &(p0, p1, ref _m) in &pieces {
                 if p0.max(c0) < p1.min(c1) && !bridges_two((p0, p1)) {
                     c0 = c0.min(p0);
                     c1 = c1.max(p1);
