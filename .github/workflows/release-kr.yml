@@ -5,6 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: release-kr-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -95,7 +99,6 @@ jobs:
           foreach ($line in Get-Content Cargo.toml) {
             if ($line -match '^\s*version\s*=\s*"([^"]+)"') { $ver = $Matches[1]; break }
           }
-          # 한국어판 번호: 원본 버전과 헷갈리지 않게 "원본버전-krN"으로 붙인다 (packaging/windows/kr-release.txt).
           $kr = (Get-Content packaging/windows/kr-release.txt -Raw).Trim()
           if ($kr) { $ver = "$ver-kr$kr" }
           $sha = "${env:GITHUB_SHA}".Substring(0, 7)
@@ -103,17 +106,85 @@ jobs:
           echo "ver=$ver" >> $env:GITHUB_OUTPUT
           echo "tag=v$ver.$date.$sha" >> $env:GITHUB_OUTPUT
 
-      - name: 포터블 ZIP 및 사용자 계정용 설치 파일(Setup.exe) 패키징
+      - name: 포터블 ZIP, 원클릭 업데이터 및 사용자 계정용 설치 파일(Setup.exe) 패키징
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/portable | Out-Null
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText("$PWD/dist/.release-tag.txt", "${{ steps.meta.outputs.tag }}", $utf8NoBom)
+
+          $updater = @'
+          @echo off
+          chcp 65001 >nul
+          set "SELF_CMD=%~f0"
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = (Get-Content -LiteralPath $env:SELF_CMD -Encoding UTF8 | Select-Object -Skip 6) -join [char]10; Invoke-Expression $c"
+          pause
+          exit /b
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Write-Host '[PDF크래프트 한국어판] GitHub에서 최신 릴리스 확인 중...' -ForegroundColor Cyan
+          $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/TWkim9777/pdfcraft/releases/latest' -Headers @{ 'User-Agent' = 'PdfCraft-KR-Updater' }
+          $asset = $rel.assets | Where-Object { $_.name -eq 'pdfcraft.exe' } | Select-Object -First 1
+          if (-not $asset) {
+            Write-Host '최신 릴리스에 단독 업데이트용 pdfcraft.exe가 아직 없습니다. setup.exe로 한 번 설치해 주세요.' -ForegroundColor Yellow
+            exit 1
+          }
+          $scriptDir = Split-Path -Parent $env:SELF_CMD
+          $proc = Get-Process pdfcraft -ErrorAction SilentlyContinue | Select-Object -First 1
+          $appPathReg = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\pdfcraft.exe' -ErrorAction SilentlyContinue).'(default)'
+          $uninstReg = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{EA00C367-7270-4C50-9D8B-A7A5C88AD27F}_is1' -ErrorAction SilentlyContinue).InstallLocation
+          $target = if ($proc -and $proc.Path) {
+            $proc.Path
+          } elseif ($appPathReg -and (Test-Path (Split-Path -Parent $appPathReg))) {
+            $appPathReg
+          } elseif ($uninstReg) {
+            Join-Path $uninstReg 'pdfcraft.exe'
+          } elseif (Test-Path (Join-Path $scriptDir 'pdfcraft.exe')) {
+            Join-Path $scriptDir 'pdfcraft.exe'
+          } else {
+            Join-Path $env:LOCALAPPDATA 'Programs\PdfCraft\pdfcraft.exe'
+          }
+          $targetDir = Split-Path -Parent $target
+          New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+          $tagFile = Join-Path $targetDir '.release-tag.txt'
+          $currentTag = if (Test-Path $tagFile) { (Get-Content -LiteralPath $tagFile -Raw).Trim() } else { '' }
+          if (($currentTag -eq $rel.tag_name) -and (Test-Path $target)) {
+            Write-Host "이미 최신 버전이 설치되어 있습니다: $($rel.tag_name)" -ForegroundColor Green
+            $ans = Read-Host '그래도 다시 내려받아 덮어쓸까요? (y/N)'
+            if ($ans -notin @('y', 'Y')) { exit 0 }
+          }
+          $tmpFile = "$target.new"
+          Write-Host "새 버전 내려받는 중: $($rel.tag_name)"
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmpFile -Headers @{ 'User-Agent' = 'PdfCraft-KR-Updater' }
+          if (Get-Process pdfcraft -ErrorAction SilentlyContinue) {
+            Write-Host '실행 중인 PDF크래프트 종료 중...'
+            Stop-Process -Name pdfcraft -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+          }
+          Move-Item -LiteralPath $tmpFile -Destination $target -Force
+          [System.IO.File]::WriteAllText($tagFile, [string]$rel.tag_name, (New-Object System.Text.UTF8Encoding($false)))
+          Write-Host "업데이트 완료! ($target)" -ForegroundColor Green
+          Start-Process -FilePath $target
+          '@
+          $cleanLines = ($updater -split "\r?\n") | ForEach-Object { $_ -replace '^          ', '' }
+          [System.IO.File]::WriteAllText("$PWD/dist/update-pdfcraft-kr.cmd", ($cleanLines -join "`r`n"), $utf8NoBom)
+
+          Copy-Item target/x86_64-pc-windows-msvc/release/pdfcraft.exe dist/pdfcraft.exe
           Copy-Item target/x86_64-pc-windows-msvc/release/pdfcraft.exe dist/portable/
           Copy-Item target/x86_64-pc-windows-msvc/release/pdfcraft-cli.exe dist/portable/
+          Copy-Item dist/update-pdfcraft-kr.cmd dist/portable/
+          Copy-Item dist/.release-tag.txt dist/portable/
           Copy-Item packaging/windows/portable.txt dist/portable/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE dist/portable/
           New-Item -ItemType Directory -Force -Path dist/portable/fonts | Out-Null
           Copy-Item assets/fonts/OFL-*.txt dist/portable/fonts/
           Compress-Archive -Path dist/portable/* -DestinationPath "dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-portable.zip" -Force
+
+          # GitHub 웹 편집 후에도 Inno Setup이 한글을 정확히 읽도록 UTF-8 BOM 보장
+          $issPath = (Resolve-Path "packaging/windows/pdfcraft-kr-user.iss").Path
+          $issText = [System.IO.File]::ReadAllText($issPath, [System.Text.Encoding]::UTF8)
+          [System.IO.File]::WriteAllText($issPath, $issText, (New-Object System.Text.UTF8Encoding($true)))
 
           iscc "/DMyAppVersion=${{ steps.meta.outputs.ver }}" packaging/windows/pdfcraft-kr-user.iss
 
@@ -124,10 +195,13 @@ jobs:
           name: "PDF크래프트 한국어판 (${{ steps.meta.outputs.tag }})"
           body: |
             ### 다운로드
-            1. **사용자 설치 파일 (`pdfcraft-kr-*-setup.exe`)**: 관리자 권한 없이 현재 계정에 설치되며 시작 메뉴 등록, 제어판 제거, 윈도우 `.pdf` 기본 앱 설정이 가능합니다.
-            2. **포터블 압축 파일 (`pdfcraft-kr-*-portable.zip`)**: 설치가 막힌 환경에서 압축만 풀고 `pdfcraft.exe`를 실행하면 됩니다.
+            1. **사용자 설치 파일 (`pdfcraft-kr-*-setup.exe`)**: 최초 1회 설치용입니다. 관리자 권한 없이 `%LOCALAPPDATA%\Programs\PdfCraft`에 설치되며 시작 메뉴 등록, `.pdf` 기본 앱 설정, 실행 중인 구버전 자동 종료 후 덮어쓰기를 지원합니다.
+            2. **원클릭 업데이트 (`update-pdfcraft-kr.cmd`)**: 이미 설치된 환경에서 실행 파일(`pdfcraft.exe`)만 몇 초 만에 최신판으로 교체합니다. (`setup.exe`로 설치하면 시작 메뉴의 **PDF크래프트 최신 업데이트**로도 바로 실행할 수 있습니다.)
+            3. **포터블 압축 파일 (`pdfcraft-kr-*-portable.zip`)**: 설치 없이 압축만 풀어 쓰는 버전입니다. 폴더 안의 `update-pdfcraft-kr.cmd`로 포터블 폴더 자체 업데이트도 가능합니다.
 
             원본(ArtCraft) 업데이트 확인은 꺼 두었습니다. 원본 설치 파일을 실행하면 한국어판을 덮어쓰니 이 페이지의 파일만 쓰세요.
           files: |
             dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-setup.exe
             dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-portable.zip
+            dist/pdfcraft.exe
+            dist/update-pdfcraft-kr.cmd
