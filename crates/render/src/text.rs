@@ -444,37 +444,60 @@ impl PageText {
         let from = spans.map_or(a_x, |((a0, a1), _)| if to_x >= a_x { a0 } else { a1 });
         let strip = self.gutter_strip(from, to_x, top, bottom, a.rect[3] - a.rect[1]);
         let other_column = strip.is_some();
-        let same_col_lines = spans.is_some_and(|((a0, a1), (b0, b1))| {
-            let overlap = a1.min(b1) - a0.max(b0);
-            let min_w = (a1 - a0).min(b1 - b0).max(1.0);
-            let ptr_in = head_x.is_none_or(|px| px <= a1.max(b1) + (a.rect[3] - a.rect[1]) * 1.5);
-            overlap > min_w * 0.25 && ptr_in
-        });
-        let single_col_interleaved = !one_row && same_col_lines && {
-            let ((a0, a1), (b0, b1)) = spans.unwrap_or(((a.rect[0], a.rect[2]), (h.rect[0], h.rect[2])));
-            let (c0, c1) = (a0.min(b0), a1.max(b1));
-            range.iter().any(|g| g.rect[2] < c0 || g.rect[0] > c1)
-        };
-        if single_col_interleaved {
-            let ((a0, a1), (b0, b1)) = spans.unwrap_or(((a.rect[0], a.rect[2]), (h.rect[0], h.rect[2])));
-            let (c0, c1) = (a0.min(b0) - 2.0, a1.max(b1) + 2.0);
-            let picked: Vec<usize> = self
-                .glyphs
+        // Keep live drag locked to the starting table column while the pointer has not entered
+        // a neighboring column's ink, even when passing empty space beside a short cell ("맥주")
+        // where `nearest` snaps `head` onto the adjacent column ("10").
+        if !one_row
+            && let Some((ac0, ac1)) = self.anchor_column_span(anchor, top, bottom)
+        {
+            let lh_a = (a.rect[3] - a.rect[1]).max(1.0);
+            let pieces = self.cell_pieces_in_band(top, bottom);
+            let prev_col_x = pieces
                 .iter()
-                .enumerate()
-                .filter(|(_, g)| {
-                    let (cx, cy) = ((g.rect[0] + g.rect[2]) / 2.0, centre(g));
-                    let on_top = cy <= upper.rect[3];
-                    let on_bot = cy >= lower.rect[1];
-                    (top..=bottom).contains(&cy)
-                        && (c0..=c1).contains(&cx)
-                        && (!on_top || cx >= upper.rect[0])
-                        && (!on_bot || cx <= lower.rect[2])
-                })
-                .map(|(i, _)| i)
-                .collect();
-            if !picked.is_empty() {
-                return Some(picked);
+                .filter(|&&(_, p1, _)| p1 < ac0 - lh_a * 0.5)
+                .map(|&(_, p1, _)| p1)
+                .fold(f32::NEG_INFINITY, f32::max);
+            let next_col_x = pieces
+                .iter()
+                .filter(|&&(p0, _, _)| p0 > ac1 + lh_a * 0.5)
+                .map(|&&(p0, _, _)| p0)
+                .fold(f32::INFINITY, f32::min);
+            let pointer_in_anchor_col = to_x > prev_col_x && to_x < next_col_x;
+            let stray_col = h.rect[0] > ac1 + 1.0
+                || h.rect[2] < ac0 - 1.0
+                || strays
+                || range.iter().any(|g| !g.text.trim().is_empty() && (g.rect[2] < ac0 - 1.0 || g.rect[0] > ac1 + 1.0));
+            if pointer_in_anchor_col && stray_col {
+                let (c0, c1) = (ac0 - 2.0, ac1 + 2.0);
+                let down = centre(a) <= centre(h);
+                let top_min_x = if down || (c0..=c1).contains(&((upper.rect[0] + upper.rect[2]) / 2.0)) {
+                    upper.rect[0]
+                } else {
+                    to_x
+                };
+                let bot_max_x = if !down || (c0..=c1).contains(&((lower.rect[0] + lower.rect[2]) / 2.0)) {
+                    lower.rect[2]
+                } else {
+                    to_x
+                };
+                let picked: Vec<usize> = self
+                    .glyphs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, g)| {
+                        let (cx, cy) = ((g.rect[0] + g.rect[2]) / 2.0, centre(g));
+                        let on_top = cy <= upper.rect[3];
+                        let on_bot = cy >= lower.rect[1];
+                        (top..=bottom).contains(&cy)
+                            && (c0..=c1).contains(&cx)
+                            && (!on_top || cx >= top_min_x)
+                            && (!on_bot || cx <= bot_max_x)
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                if !picked.is_empty() {
+                    return Some(picked);
+                }
             }
         }
         if !strays && (one_row || !other_column) {
@@ -503,40 +526,44 @@ impl PageText {
             // of everywhere it has been (the column beside a right-hand one), and, when it stayed
             // in one column (reading order only strayed, as when a justified line's last word is
             // read late), none right of it either. Across columns, rows run on to their end.
-            let ((a0, a1), (b0, b1)) = spans?;
+            let (a0, a1) = self.cell_span(anchor).or_else(|| self.line_span(anchor))?;
+            let (b0, b1) = self.cell_span(head).or_else(|| self.line_span(head))?;
             let pointer = head_x.filter(|x| x.is_finite());
             let left = a0.min(b0).min(pointer.unwrap_or(f32::INFINITY));
             let right = a1.max(b1).max(pointer.unwrap_or(f32::NEG_INFINITY));
-            let mut lines: BTreeMap<u32, (f32, f32)> = BTreeMap::new();
-            for (g, &l) in self.glyphs.iter().zip(&self.line_of) {
-                if (top..=bottom).contains(&centre(g)) && !g.text.trim().is_empty() {
-                    let span = lines.entry(l).or_insert((f32::INFINITY, f32::NEG_INFINITY));
-                    *span = (span.0.min(g.rect[0]), span.1.max(g.rect[2]));
+            let pieces = self.cell_pieces_in_band(top, bottom);
+            let mut in_col_glyph = vec![false; self.glyphs.len()];
+            for &(p0, p1, ref members) in &pieces {
+                if p0.max(left) < p1.min(right) {
+                    for &idx in members {
+                        in_col_glyph[idx] = true;
+                    }
                 }
             }
-            let in_column = |l: u32| lines.get(&l).is_some_and(|&(l0, l1)| l0.max(left) < l1.min(right));
             // Across columns, nearly every row of a table has cells side by side; a column of
             // running text beside a sidebar or a figure caption has many rows with nothing beside
-            // them. Rows would interleave the two, so reading order is kept. The whole rows of the
-            // band within the columns, not just the glyphs picked: the bottom row is cut off at the
-            // pointer and may show a single cell, and text left of the drag is no part of the rows.
+            // them. When reading order already strays outside `top..=bottom` (e.g. merged/multi-line
+            // Korean table cells), any multi-cell row confirms a table so headers above aren't pulled in.
             if other_column {
                 let band: Vec<usize> = (0..self.glyphs.len())
-                    .filter(|&i| self.glyphs.get(i).is_some_and(|g| (top..=bottom).contains(&centre(g))))
-                    .filter(|&i| self.line_of.get(i).is_some_and(|&l| in_column(l)))
+                    .filter(|&i| in_col_glyph[i] && self.glyphs.get(i).is_some_and(|g| (top..=bottom).contains(&centre(g))))
                     .collect();
                 let (multi, rows) = self.cell_rows(&band);
-                if (multi as f32) < rows as f32 * ROW_CELLS {
+                let ok = if strays { multi >= 1 } else { (multi as f32) >= rows as f32 * ROW_CELLS };
+                if !ok {
                     return None;
                 }
             }
-            let wanted = |(g, &l): (&TextGlyph, &u32)| {
+            let wanted = |(i, g): (usize, &TextGlyph)| {
                 let (cx, cy) = ((g.rect[0] + g.rect[2]) / 2.0, centre(g));
                 let on_top_row = cy <= upper.rect[3];
                 let on_bottom_row = cy >= lower.rect[1];
-                (top..=bottom).contains(&cy) && (!on_top_row || cx >= upper.rect[0]) && (!on_bottom_row || cx <= lower.rect[2]) && in_column(l)
+                (top..=bottom).contains(&cy)
+                    && (!on_top_row || cx >= upper.rect[0])
+                    && (!on_bottom_row || cx <= lower.rect[2])
+                    && in_col_glyph[i]
             };
-            self.glyphs.iter().zip(&self.line_of).enumerate().filter(|(_, gl)| wanted(*gl)).map(|(i, _)| i).collect()
+            self.glyphs.iter().enumerate().filter(|&(i, g)| wanted((i, g))).map(|(i, _)| i).collect()
         };
         // The same glyphs as reading order, in running text: its text is the better copy. In a
         // table (pieces side by side on a row) the rows give the copy its row-by-row order.
@@ -725,6 +752,97 @@ impl PageText {
                 .fold((f32::INFINITY, f32::NEG_INFINITY), |(x0, x1), g| (x0.min(g.rect[0]), x1.max(g.rect[2])))
         };
         Some(Some(span(true)).filter(|(x0, x1)| x0 <= x1).unwrap_or_else(|| span(false)))
+    }
+
+    /// Contiguous cell pieces `(x0, x1, glyph_indices)` in `top..=bottom`, splitting lines at
+    /// [`CELL_GAP`] gaps so table cells sharing one baseline never merge into one wide span.
+    fn cell_pieces_in_band(&self, top: f32, bottom: f32) -> Vec<(f32, f32, Vec<usize>)> {
+        let mut raw: Vec<(u32, Vec<usize>)> = Vec::new();
+        let mut prev: Option<&TextGlyph> = None;
+        for (idx, (g, &l)) in self.glyphs.iter().zip(&self.line_of).enumerate() {
+            let cy = (g.rect[1] + g.rect[3]) / 2.0;
+            if !(top..=bottom).contains(&cy) {
+                prev = None;
+                continue;
+            }
+            let apart = prev.is_some_and(|p| {
+                let h = (p.rect[3] - p.rect[1]).max(g.rect[3] - g.rect[1]);
+                g.rect[0] - p.rect[2] >= CELL_GAP * h
+            });
+            prev = Some(g);
+            match raw.last_mut() {
+                Some((last_l, members)) if *last_l == l && !apart => members.push(idx),
+                _ => raw.push((l, vec![idx])),
+            }
+        }
+        raw.into_iter()
+            .filter_map(|(_, members)| {
+                let span = |inked: bool| {
+                    members
+                        .iter()
+                        .filter_map(|&k| self.glyphs.get(k))
+                        .filter(|g| !inked || !g.text.trim().is_empty())
+                        .fold((f32::INFINITY, f32::NEG_INFINITY), |(x0, x1), g| (x0.min(g.rect[0]), x1.max(g.rect[2])))
+                };
+                let (x0, x1) = Some(span(true)).filter(|(a, b)| a <= b).unwrap_or_else(|| span(false));
+                (x0 <= x1).then_some((x0, x1, members))
+            })
+            .collect()
+    }
+
+    /// The left and right ink edges of the single cell piece containing glyph `i` on its line.
+    fn cell_span(&self, i: usize) -> Option<(f32, f32)> {
+        let (first, last) = self.line_at(i)?;
+        let mut seg_start = first;
+        let mut seg_end = last;
+        for k in (first + 1)..=last {
+            let (p, g) = (&self.glyphs[k - 1], &self.glyphs[k]);
+            let h = (p.rect[3] - p.rect[1]).max(g.rect[3] - g.rect[1]);
+            if g.rect[0] - p.rect[2] >= CELL_GAP * h {
+                if i < k {
+                    seg_end = k - 1;
+                    break;
+                }
+                seg_start = k;
+            }
+        }
+        let seg = self.glyphs.get(seg_start..=seg_end)?;
+        let span = |inked: bool| {
+            seg.iter()
+                .filter(|g| !inked || !g.text.trim().is_empty())
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(x0, x1), g| (x0.min(g.rect[0]), x1.max(g.rect[2])))
+        };
+        Some(Some(span(true)).filter(|(x0, x1)| x0 <= x1).unwrap_or_else(|| span(false)))
+    }
+
+    /// The left and right edges of `anchor`'s table/text column within `top..=bottom`, expanding
+    /// over overlapping single-column cell pieces while ignoring full-width headings that bridge
+    /// two separate columns.
+    fn anchor_column_span(&self, anchor: usize, top: f32, bottom: f32) -> Option<(f32, f32)> {
+        let (mut c0, mut c1) = self.cell_span(anchor)?;
+        let pieces = self.cell_pieces_in_band(top, bottom);
+        // Ignore a piece that bridges two mutually non-overlapping pieces in the band.
+        let bridges_two = |(p0, p1): (f32, f32)| {
+            let mut hit: Vec<(f32, f32)> = Vec::new();
+            for &(q0, q1, _) in &pieces {
+                if (q0, q1) != (p0, p1) && q0.max(p0) < q1.min(p1) && q1 - q0 < (p1 - p0) * 0.85 {
+                    if hit.iter().any(|&(h0, h1)| q0 > h1 || q1 < h0) {
+                        return true;
+                    }
+                    hit.push((q0, q1));
+                }
+            }
+            false
+        };
+        for _ in 0..2 {
+            for &(p0, p1, _) in &pieces {
+                if p0.max(c0) < p1.min(c1) && !bridges_two((p0, p1)) {
+                    c0 = c0.min(p0);
+                    c1 = c1.max(p1);
+                }
+            }
+        }
+        Some((c0, c1))
     }
 
     /// The glyphs whose centre lies inside `rect` (view space, corners in either order), in
