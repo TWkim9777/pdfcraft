@@ -300,7 +300,7 @@ fn name_in_english(nodes: &mut [Node]) {
         match node {
             Node::Item(item) => item.english = english_label(&item.command),
             Node::Submenu { label, english, children, .. } => {
-                *english = TITLES.iter().find(|t| tl!(t) == label.as_str()).map(|t| (*t).to_owned());
+                *english = TITLES.iter().find(|t| tl!(t) == label.as_str()).map(|t| (*t).to_owned()).or_else(|| (label.as_str() == "표시/숨기기").then(|| "Show/Hide".to_owned()));
                 name_in_english(children);
             }
             _ => {}
@@ -408,7 +408,7 @@ impl PdfCraftApp {
             Node::submenu(tl!("Rotate view"), list(&[ROTATE_CW, ROTATE_CCW], &mut used)),
             Node::submenu(tl!("Page navigation"), list(NAVIGATION, &mut used)),
             Node::submenu(tl!("Page display"), list(DISPLAY, &mut used)),
-            Node::submenu(tl!("Show/Hide"), list(SHOW_HIDE, &mut used)),
+            Node::submenu(if tl!("Show/Hide") == "Show/Hide" && tl!("View") == "보기" { "표시/숨기기" } else { tl!("Show/Hide") }, list(SHOW_HIDE, &mut used)),
             Node::Separator,
         ];
         view.extend(list(PANES, &mut used));
@@ -548,7 +548,7 @@ impl PdfCraftApp {
         if *self.window_menu_bar != bar {
             *self.window_menu_bar = bar;
         }
-        craft::menu::MenuBarUi::new(&self.window_menu_bar).target(target).keyboard(!modal).icons(false).compact(true).show(ui);
+        craft::menu::MenuBarUi::new(&self.window_menu_bar).target(target).keyboard(!modal).icons(false).compact(false).show(ui);
     }
 
     /// Install the native menu bar (macOS), once, from the eframe app creator. `false` when

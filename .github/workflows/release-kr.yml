@@ -86,6 +86,44 @@ jobs:
       - name: Cargo 빌드 캐시
         uses: Swatinem/rust-cache@v2
 
+      - name: craft-libs 메뉴 단축키 호버 색상 패치
+        shell: pwsh
+        run: |
+          cargo fetch --target x86_64-pc-windows-msvc
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
+          $checkouts = Join-Path $cargoHome "git\checkouts"
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+          $itemFiles = Get-ChildItem -Path $checkouts -Filter "item.rs" -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match 'craft-libs.*crates[\\/]ui-widgets[\\/]src[\\/]menu[\\/]item\.rs$' }
+          $kbdFiles = Get-ChildItem -Path $checkouts -Filter "kbd.rs" -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match 'craft-libs.*crates[\\/]ui-widgets[\\/]src[\\/]display[\\/]kbd\.rs$' }
+
+          $patchedItem = 0
+          foreach ($f in $itemFiles) {
+            $txt = [System.IO.File]::ReadAllText($f.FullName, $utf8NoBom)
+            if ($txt.Contains('ui.face(SHORTCUT, keys);')) {
+              $txt = $txt.Replace('ui.face(SHORTCUT, keys);', 'ui.face_in(SHORTCUT, keys, &cx.style.detail.color);')
+              [System.IO.File]::WriteAllText($f.FullName, $txt, $utf8NoBom)
+              $patchedItem++
+              Write-Host "Patched item.rs: $($f.FullName)"
+            }
+          }
+
+          $patchedKbd = 0
+          foreach ($f in $kbdFiles) {
+            $txt = [System.IO.File]::ReadAllText($f.FullName, $utf8NoBom)
+            if ($txt.Contains('cx.host_muted_ink(cx.host_ink(muted))')) {
+              $txt = $txt.Replace('cx.host_muted_ink(cx.host_ink(muted))', 'cx.host_ink(muted)')
+              [System.IO.File]::WriteAllText($f.FullName, $txt, $utf8NoBom)
+              $patchedKbd++
+              Write-Host "Patched kbd.rs: $($f.FullName)"
+            }
+          }
+
+          if ($patchedItem -eq 0 -or $patchedKbd -eq 0) {
+            throw "craft-libs 패치 대상을 찾지 못했습니다 (item=$patchedItem, kbd=$patchedKbd)"
+          }
       - name: Windows 릴리스 바이너리 빌드
         env:
           RUSTFLAGS: "-C target-feature=+crt-static"
