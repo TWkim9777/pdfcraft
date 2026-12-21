@@ -444,6 +444,39 @@ impl PageText {
         let from = spans.map_or(a_x, |((a0, a1), _)| if to_x >= a_x { a0 } else { a1 });
         let strip = self.gutter_strip(from, to_x, top, bottom, a.rect[3] - a.rect[1]);
         let other_column = strip.is_some();
+        let same_col_lines = spans.is_some_and(|((a0, a1), (b0, b1))| {
+            let overlap = a1.min(b1) - a0.max(b0);
+            let min_w = (a1 - a0).min(b1 - b0).max(1.0);
+            let ptr_in = head_x.is_none_or(|px| px <= a1.max(b1) + (a.rect[3] - a.rect[1]) * 1.5);
+            overlap > min_w * 0.25 && ptr_in
+        });
+        let single_col_interleaved = !one_row && same_col_lines && {
+            let ((a0, a1), (b0, b1)) = spans.unwrap_or(((a.rect[0], a.rect[2]), (h.rect[0], h.rect[2])));
+            let (c0, c1) = (a0.min(b0), a1.max(b1));
+            range.iter().any(|g| g.rect[2] < c0 || g.rect[0] > c1)
+        };
+        if single_col_interleaved {
+            let ((a0, a1), (b0, b1)) = spans.unwrap_or(((a.rect[0], a.rect[2]), (h.rect[0], h.rect[2])));
+            let (c0, c1) = (a0.min(b0) - 2.0, a1.max(b1) + 2.0);
+            let picked: Vec<usize> = self
+                .glyphs
+                .iter()
+                .enumerate()
+                .filter(|(_, g)| {
+                    let (cx, cy) = ((g.rect[0] + g.rect[2]) / 2.0, centre(g));
+                    let on_top = cy <= upper.rect[3];
+                    let on_bot = cy >= lower.rect[1];
+                    (top..=bottom).contains(&cy)
+                        && (c0..=c1).contains(&cx)
+                        && (!on_top || cx >= upper.rect[0])
+                        && (!on_bot || cx <= lower.rect[2])
+                })
+                .map(|(i, _)| i)
+                .collect();
+            if !picked.is_empty() {
+                return Some(picked);
+            }
+        }
         if !strays && (one_row || !other_column) {
             return None;
         }
@@ -473,7 +506,7 @@ impl PageText {
             let ((a0, a1), (b0, b1)) = spans?;
             let pointer = head_x.filter(|x| x.is_finite());
             let left = a0.min(b0).min(pointer.unwrap_or(f32::INFINITY));
-            let right = if other_column { f32::INFINITY } else { a1.max(b1).max(pointer.unwrap_or(f32::NEG_INFINITY)) };
+            let right = a1.max(b1).max(pointer.unwrap_or(f32::NEG_INFINITY));
             let mut lines: BTreeMap<u32, (f32, f32)> = BTreeMap::new();
             for (g, &l) in self.glyphs.iter().zip(&self.line_of) {
                 if (top..=bottom).contains(&centre(g)) && !g.text.trim().is_empty() {
