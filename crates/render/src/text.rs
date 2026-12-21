@@ -347,11 +347,23 @@ impl PageText {
     }
 
     /// Highlight rectangles of the selected glyphs above the footer margin.
+    /// When a reading-order range spans table columns whose PDF order strays outside the
+    /// dragged area, use [`Self::visual_between`] so live drag previews stay inside the dragged cells.
     pub fn line_rects_above(&self, range: std::ops::Range<usize>, bottom: f32) -> Vec<[f32; 4]> {
+        let end = range.end.min(self.glyphs.len());
+        if range.start + 1 < end
+            && let Some(picked) = self.visual_between(range.start, end - 1, None)
+        {
+            return if bottom == f32::INFINITY {
+                self.merged_rects(picked)
+            } else {
+                self.merged_rects(picked.into_iter().filter(|&i| self.glyphs[i].above(bottom)))
+            };
+        }
         if bottom == f32::INFINITY {
             return self.line_rects(range);
         }
-        let indices = range.start..range.end.min(self.glyphs.len());
+        let indices = range.start..end;
         self.merged_rects(indices.filter(|&i| self.glyphs[i].above(bottom)))
     }
 
