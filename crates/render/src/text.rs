@@ -450,16 +450,18 @@ impl PageText {
         if !one_row
             && let Some((ac0, ac1)) = self.anchor_column_span(anchor, top, bottom)
         {
-         let prev_col_x = pieces
-             .iter()
-             .filter(|p| p.1 < ac0 - lh_a * 0.5)
-             .map(|p| p.1)
-             .fold(f32::NEG_INFINITY, f32::max);
-         let next_col_x = pieces
-             .iter()
-             .filter(|p| p.0 > ac1 + lh_a * 0.5)
-             .map(|p| p.0)
-             .fold(f32::INFINITY, f32::min);
+            let lh_a = (a.rect[3] - a.rect[1]).max(1.0);
+            let pieces = self.cell_pieces_in_band(top, bottom);
+            let prev_col_x = pieces
+                .iter()
+                .filter(|p| p.1 < ac0 - lh_a * 0.5)
+                .map(|p| p.1)
+                .fold(f32::NEG_INFINITY, f32::max);
+            let next_col_x = pieces
+                .iter()
+                .filter(|p| p.0 > ac1 + lh_a * 0.5)
+                .map(|p| p.0)
+                .fold(f32::INFINITY, f32::min);
             let pointer_in_anchor_col = to_x > prev_col_x && to_x < next_col_x;
             let stray_col = h.rect[0] > ac1 + 1.0
                 || h.rect[2] < ac0 - 1.0
