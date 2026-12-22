@@ -138,13 +138,24 @@ fn build_strip_entries(app: &mut PdfCraftApp, ui: &egui::Ui, place: Place) -> (V
             }
         }
         let Some(doc) = app.session.get(view.id) else { continue };
-        let base_name = crate::canvas::tab_label(app, index).unwrap_or_else(|| doc.name.clone());
-        let name = if view.pinned { crate::i18n::fmt(tl!("{name} (pinned)"), &[("name", &base_name)]) } else { base_name };
-        let tooltip = doc
+        let Some(doc) = app.session.get(view.id) else { continue };
+        let file_name = doc
             .path
-            .as_ref()
-            .filter(|path| std::path::Path::new(path).file_name().is_some_and(|file| file.to_string_lossy() != doc.name.as_str()))
-            .cloned();
+            .as_deref()
+            .and_then(|p| std::path::Path::new(p).file_name())
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_else(|| doc.name.clone());
+        let stem = std::path::Path::new(&file_name)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| file_name.clone());
+        let base_name = if let Some(snap) = view.snapshot.as_ref() {
+            crate::canvas::snapshot_tab_name(&stem, &file_name, snap)
+        } else {
+            stem
+        };
+        let name = if view.pinned { crate::i18n::fmt(tl!("{name} (pinned)"), &[("name", &base_name)]) } else { base_name };
+        let tooltip = Some(file_name);
         entries.push(StripEntry {
             key: StripTab::View(view.pane.key),
             label: name,
