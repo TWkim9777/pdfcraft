@@ -126,8 +126,8 @@ fn title_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let embedded = app.embedded;
     let out = TitleBar::new()
         .trailing(|ui, _| {
-            // One click to the community, from anywhere in the app (hidden in embedded mode, #2490).
-            if !embedded {
+            // 한국어판: 원본(ArtCraft) 커뮤니티로 가는 Discord 버튼은 보이지 않게 한다.
+            if false && !embedded {
                 Button::command("help.discord")
                     .variant(Variant::GHOST)
                     .label("Discord")

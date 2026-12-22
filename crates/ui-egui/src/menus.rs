@@ -231,7 +231,7 @@ const SIGN: &[&str] = &[
 ];
 const WINDOW: &[&str] = &["view.next_tab", "view.previous_tab"];
 const HELP: &[&str] =
-    &["help.shortcuts", SEP, "help.app_page", "help.github", "help.website", "help.discord", SEP, "help.check_updates", SEP, "help.about"];
+    &["help.shortcuts", SEP, "help.app_page", "help.github", "help.website", SEP, "help.check_updates", SEP, "help.about"];
 
 /// Where the menu bar lists command `id`: the English titles of its menu and submenu, top menu first,
 /// as [`MenuBar`] builds them. The shortcuts window groups its rows by them. `None` for a command
@@ -300,7 +300,7 @@ fn name_in_english(nodes: &mut [Node]) {
         match node {
             Node::Item(item) => item.english = english_label(&item.command),
             Node::Submenu { label, english, children, .. } => {
-                *english = TITLES.iter().find(|t| tl!(t) == label.as_str()).map(|t| (*t).to_owned()).or_else(|| (label.as_str() == "표시/숨기기").then(|| "Show/Hide".to_owned()));
+                *english = TITLES.iter().find(|t| tl!(t) == label.as_str()).map(|t| (*t).to_owned());
                 name_in_english(children);
             }
             _ => {}
@@ -408,7 +408,7 @@ impl PdfCraftApp {
             Node::submenu(tl!("Rotate view"), list(&[ROTATE_CW, ROTATE_CCW], &mut used)),
             Node::submenu(tl!("Page navigation"), list(NAVIGATION, &mut used)),
             Node::submenu(tl!("Page display"), list(DISPLAY, &mut used)),
-            Node::submenu(if tl!("Show/Hide") == "Show/Hide" && tl!("View") == "보기" { "표시/숨기기" } else { tl!("Show/Hide") }, list(SHOW_HIDE, &mut used)),
+            Node::submenu(tl!("Show/Hide"), list(SHOW_HIDE, &mut used)),
             Node::Separator,
         ];
         view.extend(list(PANES, &mut used));

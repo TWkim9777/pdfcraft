@@ -85,7 +85,7 @@
 	This tool is already on the toolbar. To remove it, drag it from the toolbar into this list.	이미 도구 막대에 있는 도구예요. 빼려면 도구 막대에서 이 목록으로 끌어다 놓으세요.
 	This tool is already on the toolbar, grouped with other tools. To remove it, close this drawer, pick the tool from its group on the toolbar, then reopen the drawer and drag the tool's button into this list.	이미 도구 막대에 다른 도구와 묶여 있어요. 빼려면 이 창을 닫고 도구 막대의 묶음에서 이 도구를 고른 뒤, 창을 다시 열어 도구 버튼을 이 목록으로 끌어다 놓으세요.
 	Tear Off Group	묶음 떼어 내기
-	Drawer Menu	창 메뉴
+	Drawer Menu	도구 서랍 메뉴
 	Navigation rail side	옆 막대 위치
 	Page navigation controls	페이지 이동 도구
 	In the rail	옆 막대 안
@@ -104,7 +104,7 @@
 	Show validation marks over signed signatures	전자서명 위에 유효성 표시
 	Edit toolbar	도구 막대 편집
 	Toolbar	도구 막대
-	General & Interface	일반 및 화면
+	General & Interface	일반·화면
 	Interface language	화면 언어
 	Interface size	화면 크기
 	Auto follows the system's text size. Pages always render at the display's full resolution.	자동은 시스템 글자 크기를 따릅니다. 페이지는 항상 화면의 최대 해상도로 표시됩니다.
@@ -127,7 +127,7 @@ theme	Appearance	모양
 	White on black	검은 배경에 흰 글자
 	Yellow on black	검은 배경에 노란 글자
 	Green on black	검은 배경에 초록 글자
-	Documents and view	문서 및 보기
+	Documents and view	문서·보기
 	Default workspace mode	기본 작업 공간 모드
 	Used when opening PDFs. An explicit launch or control mode takes precedence for the session.	PDF를 열 때 기본으로 사용합니다. 실행 옵션으로 지정한 모드가 있으면 그 모드가 우선합니다.
 	Show form field reminder	양식 필드 안내 표시
@@ -147,16 +147,16 @@ theme	Appearance	모양
 	Custom	사용자 지정
 	Used when a PDF doesn't ask for a layout or zoom. Continuous scrolling never snaps between pages.	PDF가 레이아웃이나 확대/축소를 지정하지 않을 때 사용됩니다. 연속 스크롤에서는 페이지 사이에 스냅되지 않습니다.
 	Custom zoom (%)	사용자 지정 배율 (%)
-	Always use my default zoom and page layout	항상 내 기본 배율 및 페이지 레이아웃 사용
-	Open web and email addresses written in the page text	본문 텍스트에 적힌 웹 주소 및 이메일 열기
+	Always use my default zoom and page layout	항상 내 기본 배율·페이지 배치로 보기
+	Open web and email addresses written in the page text	본문에 적힌 웹·메일 주소 열기
 	Only web (http, https) and email addresses open, and PdfCraft asks first, as for other links.	웹(http, https)과 이메일 주소만 열리며, 다른 링크처럼 열기 전에 먼저 확인합니다.
 	Footer excluded from text selection (% of page height)	텍스트 선택 시 제외할 하단 영역 (페이지 높이 대비 %)
 	Skip text in the bottom part of each page when selecting and copying. Set to 0 to include the whole page.	선택 및 복사 시 각 페이지 아래쪽 머리글/바닥글 영역을 건너뜁니다. 0으로 설정하면 페이지 전체를 포함합니다.
 	Units	단위
 	For page sizes and margins.	페이지 크기 및 여백에 사용됩니다.
-	Show art, trim and bleed boxes	아트, 재단 및 도련 상자 표시
+	Show art, trim and bleed boxes	아트·재단·도련 상자 표시
 	Box edge marks: bleed has one tick, trim has two, and art has three.	상자 모서리 눈금: 도련(Bleed)은 1개, 재단(Trim)은 2개, 아트(Art)는 3개로 표시됩니다.
-	Scroll speed (mouse wheel and arrow keys)	스크롤 속도(마우스 휠 및 화살표 키)
+	Scroll speed (mouse wheel and arrow keys)	스크롤 속도(마우스 휠·화살표 키)
 scroll speed	Slow	느리게
 scroll speed	Normal	보통
 scroll speed	Fast	빠르게
@@ -165,7 +165,7 @@ scroll speed	Fast	빠르게
 	Comment	주석
 	Name on new comments	새 주석에 표시할 작성자 이름
 	Hide hover previews for highlights without comment text	메모가 없는 형광펜 강조는 마우스 오버 미리보기 숨기기
-	Flatten Fill & Sign when saving	저장할 때 채우기 및 서명 병합(고정)
+	Flatten Fill & Sign when saving	저장할 때 채우기·서명을 페이지에 합치기
 	Text, marks and signatures become part of the page. Other comments stay editable.	입력한 글자, 표시, 서명이 페이지의 일부로 고정됩니다. 일반 주석은 계속 편집할 수 있습니다.
 	Otherwise, ask on the first save after a signature is placed	병합하지 않을 경우, 서명을 넣은 뒤 처음 저장할 때 잠글지 묻기
 	Fill & Sign dates	채우기 및 서명 날짜 형식
@@ -179,3 +179,409 @@ scroll speed	Fast	빠르게
 	AI Integrations	AI 연동
 	Let AI agents use this window	AI 에이전트가 이 창을 제어하도록 허용
 	Agents reach the open window through pdfcraft-cli mcp, on the Control Port (0: any free port).	에이전트가 제어 포트(0: 빈 포트 자동 할당)를 통해 pdfcraft-cli mcp로 열려 있는 창에 연결합니다.
+# 화면 마무리 번역(0.23.1-kr7): 탭 메뉴·인쇄·페이지 정리·OCR·베이츠 번호 등 남은 영어 문구
+	The document's security settings don't allow printing	문서 보안 설정 때문에 인쇄할 수 없어요
+	Held for a capture	캡처를 위해 대기 중
+	Table cells	표 셀
+	a colour couldn't be computed, so part of the page is painted in a fallback colour	색을 계산하지 못해 일부를 대체 색으로 표시했어요
+	an image's colour table is malformed, so it may be drawn wrongly or not at all	그림의 색 정보가 깨져 있어 잘못 보이거나 안 보일 수 있어요
+	a Type 3 font has no widths, so its glyphs are spaced by their procedures	Type 3 글꼴에 글자 폭 정보가 없어 간격이 다르게 보일 수 있어요
+	part of the content isn't drawn	일부 내용이 표시되지 않았어요
+	Page {page}: {what}.	{page}쪽: {what}.
+	{n} pages have render warnings, page {page} first: {what}.	{n}쪽에 표시 경고가 있어요. 첫 번째는 {page}쪽: {what}.
+	Smaller Thumbnails	썸네일 작게
+	Larger Thumbnails	썸네일 크게
+	Select one field to copy it into a grid	격자로 복사할 필드를 하나만 선택하세요
+	Only text fields and check boxes with one export value can be copied into a grid	격자로 복사할 수 있는 건 글자 필드와 내보내기 값이 하나인 확인란뿐이에요
+	Copy into Grid…	격자로 복사…
+	Page content	페이지 내용
+	Snapshot area	스냅숏 영역
+	Drop to open the files	놓으면 파일을 엽니다
+	Split view documents	나눠 보기 문서
+	Tab group	탭 묶음
+	{name}: Click to expand	{name}: 눌러서 펼치기
+	{name}: Click to collapse, right-click to edit	{name}: 눌러서 접기, 오른쪽 클릭으로 편집
+	{name} (pinned)	{name} (고정)
+	Remove from group	묶음에서 빼기
+	Move to another group	다른 묶음으로 옮기기
+	Add tab to new group	새 묶음에 탭 넣기
+	Add tab to group	묶음에 탭 넣기
+	New group	새 묶음
+	Unpin tab	탭 고정 풀기
+	Pin tab	탭 고정
+	Duplicate tab	탭 복제
+	Close other tabs	다른 탭 모두 닫기
+	Close tabs to the right	오른쪽 탭 모두 닫기
+	Modes	모드
+	Page navigation controls moved to the top bar	페이지 이동 도구를 위쪽 막대로 옮겼어요
+	Page navigation controls moved to the rail	페이지 이동 도구를 옆 막대로 옮겼어요
+	This document has no comments to export	내보낼 주석이 없어요
+	This document has no form fields to export	내보낼 양식 필드가 없어요
+	Copying isn't available while preparing a form	양식을 만드는 중에는 복사할 수 없어요
+	Select text, a picture or a comment to copy	복사할 글자, 그림, 주석을 먼저 선택하세요
+	No previous view	이전 화면이 없어요
+	No next view	다음 화면이 없어요
+	Select a comment to copy	복사할 주석을 먼저 선택하세요
+	Switch to a document tab first	먼저 문서 탭으로 가세요
+	Copy version info	버전 정보 복사
+	Edit attachment description	첨부 파일 설명 편집
+	Add the files to number.	번호를 넣을 파일을 추가하세요.
+	The name ending can't contain / \\ : * ? " < > |	이름 끝에는 / \\ : * ? " < > | 를 쓸 수 없어요
+	Copies beside the originals need a name ending, so they don't replace them.	원본 옆에 사본을 만들려면 원본을 덮어쓰지 않게 이름 끝을 정해야 해요.
+	A run numbers at most {n} files.	한 번에 최대 {n}개 파일까지 번호를 넣을 수 있어요.
+	The start number must be at least 1.	시작 번호는 1 이상이어야 해요.
+	The number of digits must be from 1 to 12.	자릿수는 1~12 사이여야 해요.
+	The prefix and suffix can have at most 128 characters, and no # or >>.	앞뒤 글자는 각각 128자까지이고 # 이나 >> 는 쓸 수 없어요.
+	Choose where the number goes.	번호를 넣을 위치를 고르세요.
+	Beside each original	각 원본 옆에
+	In a folder I choose	내가 고른 폴더에
+	Files, numbered in this order	번호를 넣을 파일(이 순서대로)
+	Start number	시작 번호
+	Suffix	뒤에 붙일 글자
+	Copy name ending	사본 이름 끝
+	Save copies	사본 저장
+	Add Bates Numbering to Files	파일에 베이츠 번호 넣기
+	The first page is numbered {label}.	첫 페이지 번호는 {label}이에요.
+	Numbered copies are written; the original files are not changed.	번호를 넣은 사본을 만들고, 원본 파일은 바꾸지 않아요.
+	Choose a folder for the numbered copies	번호 넣은 사본을 저장할 폴더를 고르세요
+	Nothing was numbered: {reason}	번호를 넣지 못했어요: {reason}
+	the copy {name} would replace an original	사본 {name}이(가) 원본을 덮어쓰게 돼요
+	two copies would be named {name}	사본 두 개가 같은 이름 {name}이(가) 돼요
+	{name} already exists	{name}이(가) 이미 있어요
+	{name} has no pages	{name}에 페이지가 없어요
+	the numbers run out at {name}	{name}에서 번호가 모자라요
+	couldn't number {name}: {e}	{name}에 번호를 넣지 못했어요: {e}
+	the files come to more than {n} MB at {name}	{name}에서 파일 합계가 {n}MB를 넘어요
+	couldn't read {name}: {e}	{name}을(를) 읽지 못했어요: {e}
+	{name} is password-protected	{name}에 암호가 걸려 있어요
+	couldn't open {name}: {e}	{name}을(를) 열지 못했어요: {e}
+	{name} is signed, and numbering it would break the signature	{name}은(는) 전자서명된 파일이라 번호를 넣으면 서명이 깨져요
+	New bookmarks from text styles	글자 서식으로 책갈피 만들기
+	This document has no text to make bookmarks from.	이 문서에는 책갈피로 만들 글자가 없어요.
+	Level {n}	{n}단계
+	{font}, {size} pt	{font}, {size}pt
+	bold	굵게
+	italic	기울임
+	1 line	1줄
+	{n} lines	{n}줄
+	Line ending {n}	선 끝 {n}
+	Page {pages}	{pages}쪽
+	Pages {pages}	{pages}쪽
+	an older header and footer (replaced with all others on those pages)	예전 머리글·바닥글(그 페이지의 다른 것과 함께 바뀜)
+	Rotation presets	회전 기본값
+	Header and footer text	머리글·바닥글 글자
+	Which header and footer:	바꿀 머리글·바닥글:
+	Top margin	위 여백
+	Bottom margin	아래 여백
+	Left margin	왼쪽 여백
+	Right margin	오른쪽 여백
+	Page number format	페이지 번호 형식
+	Shrink the page content to make room for the header and footer	머리글·바닥글 자리를 만들려고 페이지 내용을 줄이기
+	Horizontal offset from centre	가운데에서 가로로 이동
+	Vertical offset from centre	가운데에서 세로로 이동
+	Replace it	바꾸기
+	The page can't be previewed	이 페이지는 미리 볼 수 없어요
+	Replaces this header and footer, and no other.	이 머리글·바닥글만 바꾸고 다른 건 그대로 둬요.
+	Supported files	지원하는 파일
+	Split by	나누는 기준
+	At most (MB)	최대 크기(MB)
+	to (of {n})	~ (전체 {n})
+	to	~
+	Original: {n} pages. Replacement: pages {a} to {b} of {m}.	원본 {n}쪽. 바꿀 페이지: {m}쪽 중 {a}~{b}쪽.
+	Use Row Order	행 순서
+	Use Column Order	열 순서
+	Use Document Structure	문서 구조 순서
+	Unspecified	지정 안 함
+	Tab Order	탭 순서
+	Page Properties	페이지 속성
+	scroll speed	스크롤 속도
+	The date pattern can't be used.	이 날짜 형식은 쓸 수 없어요.
+	The date language can't be used.	이 날짜 언어는 쓸 수 없어요.
+	Are you Sure you want to delete this page?	이 페이지를 삭제할까요?
+	Are you Sure you want to delete these {n} pages?	이 {n}개 페이지를 삭제할까요?
+	Delete page?	페이지를 삭제할까요?
+	Custom properties	사용자 속성
+	The document refused these properties. Correct them and try again.	문서가 이 속성을 받지 않았어요. 고친 뒤 다시 해 보세요.
+	of {pages}	/ {pages}
+	Document view	문서 보기
+	could not be read	읽을 수 없음
+	PdfCraft's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	PdfCraft 검사로는 이제 {level} 문제가 없어요. 공식 검증 결과는 아니에요. 바뀐 내용을 남기려면 저장하세요.
+	Could not verify: {why}	확인하지 못했어요: {why}
+	PdfCraft's checks found no problems for {level}. This is not a validator result.	PdfCraft 검사로는 {level} 문제가 없어요. 공식 검증 결과는 아니에요.
+	PDF/A problems	PDF/A 문제
+	Save changes to “{name}” before quitting?	끝내기 전에 “{name}” 변경 내용을 저장할까요?
+	This file is a temporary copy of an email attachment and could be lost. Choose where to save it.	메일 첨부의 임시 사본이라 사라질 수 있어요. 저장할 곳을 고르세요.
+	Show/Hide	표시/숨기기
+	the file says {size}	파일에 적힌 크기 {size}
+	Edit description	설명 편집
+	Comments of this kind have no tool to set defaults for	이 종류의 주석은 기본값을 정할 도구가 없어요
+	Other options	다른 옵션
+	By name at time, date	이름·시간·날짜 넣기
+	Bold is determined by the selected document font	굵기는 고른 문서 글꼴에 따라 정해져요
+	Italic is determined by the selected document font	기울임은 고른 문서 글꼴에 따라 정해져요
+	This document lists no layers to show.	이 문서에는 보여 줄 레이어가 없어요.
+	Page actions	페이지 작업
+	Items marked {chip} are not available yet.	{chip} 표시가 붙은 항목은 아직 쓸 수 없어요.
+	Show tab numbers	탭 번호 보기
+	Form mode	양식 모드
+	The document changed. Reopen Document Properties to edit the current version.	문서가 바뀌었어요. 문서 속성을 다시 열어서 지금 내용을 편집하세요.
+	Answer	답
+	Choices	선택지
+	Group name	묶음 이름
+	New tab in group	묶음에 새 탭
+	Close group	묶음 닫기
+	{names} and {last}	{names}, {last}
+	{field} reads {fields}	{field}은(는) {fields} 값을 읽어요
+	{field} reads fields named as it runs	{field}은(는) 실행 중에 이름을 만든 필드를 읽어요
+	{field} reads no other field	{field}은(는) 다른 필드를 읽지 않아요
+	Some names are built as it runs	실행 중에 만들어지는 이름이 있어요
+	No field reads it	이 필드를 읽는 필드가 없어요
+	Edit {field}'s formula	{field} 수식 편집
+	The order saved in the PDF needs tidying	PDF에 저장된 계산 순서를 정리해야 해요
+	Move only what must move, so every field calculates after the fields it reads.	꼭 필요한 것만 옮겨서, 모든 필드가 읽는 필드보다 뒤에 계산되게 해요.
+	Fix order	순서 고치기
+	Every field calculates after the fields it reads.	모든 필드가 읽는 필드보다 뒤에 계산돼요.
+	Every field outside a loop calculates after the fields it reads.	반복 고리 밖의 모든 필드가 읽는 필드보다 뒤에 계산돼요.
+	{field} reads its own value	{field}이(가) 자기 값을 읽어요
+	{fields} read each other	{fields}이(가) 서로를 읽어요
+	No order can fix a loop. Change one of the formulas.	순서로는 반복 고리를 풀 수 없어요. 수식 하나를 바꾸세요.
+	Reads {name}, which the form doesn't have, so it gets no value there.	양식에 없는 {name}을(를) 읽어서 값이 안 들어가요.
+	Reads {name}, which calculates later, so it shows an old value.	나중에 계산되는 {name}을(를) 읽어서 예전 값이 보여요.
+	Reads {names}, which read it back. No order can fix a loop: change one of the formulas.	{names}을(를) 읽는데 그쪽도 이 필드를 읽어요. 순서로는 반복 고리를 풀 수 없으니 수식 하나를 바꾸세요.
+	Missing from the calculation order saved in the PDF: other PDF viewers may not calculate it.	PDF에 저장된 계산 순서에 빠져 있어서 다른 PDF 프로그램에서는 계산되지 않을 수 있어요.
+	Its script also reads fields whose names it builds as it runs, so those reads can't be checked.	스크립트가 실행 중에 이름을 만든 필드도 읽어서, 그 부분은 확인할 수 없어요.
+	Missing field	없는 필드
+	Loop	반복 고리
+	Too early	너무 일찍 계산
+	Not in order	순서에 없음
+	Unchecked reads	확인 못 한 읽기
+	Script	스크립트
+	No field in this form calculates its value yet. Give a field a calculation on the Calculate tab of its properties, and it shows here.	이 양식에는 아직 값을 계산하는 필드가 없어요. 필드 속성의 계산 탭에서 계산을 넣으면 여기에 나와요.
+	Order · top calculates first	순서 · 위에서부터 계산
+	Calculation order	계산 순서
+	Links on page	페이지에 연결선
+	Show on the page which fields each field reads	각 필드가 어떤 필드를 읽는지 페이지에 보이기
+	Drag a field to move it, or select it and press {up} or {down}.	필드를 끌어서 옮기거나, 선택하고 {up} 또는 {down}을 누르세요.
+	Calculation order links	계산 순서 연결선
+	Camera image	카메라 이미지
+	Look	모양
+	Mark the selected text instead	대신 선택한 글자에 표시
+	Select the text it should mark first	표시할 글자를 먼저 선택하세요
+	Comment under the pointer	포인터 아래 주석
+	Added text frame	추가한 글상자
+	Text box actions	글상자 작업
+	Pictures	그림
+	Picture	그림
+	Copy into Grid	격자로 복사
+	The field table could not be added.	필드 표를 추가하지 못했어요.
+	Saved signatures	저장한 서명
+	The photo could not be read.	사진을 읽지 못했어요.
+	Choose a photo	사진 고르기
+	Signature photo	서명 사진
+	Inherit Zoom	배율 유지
+	Selected link	선택한 링크
+	Link Type	링크 종류
+	Highlight Style	강조 방식
+	Line Thickness	선 두께
+	Line Style	선 스타일
+	Action	동작
+	Reading the drawing for snapping…	맞춤 기준을 찾으려고 도면을 읽는 중…
+	Page length	페이지 위 길이
+	Real distance	실제 거리
+	Saved measurements: {n}	저장한 측정: {n}개
+	Page {page}: {reason}	{page}쪽: {reason}
+	Unsupported measurements: {n}	지원하지 않는 측정: {n}개
+	Page {page}: {reading} {label}	{page}쪽: {reading} {label}
+	Downloaded measurements.	측정값을 내려받았어요.
+	Selected object	선택한 개체
+	Selected objects	선택한 개체들
+	Limit characters:	글자 수 제한:
+	Comb characters:	칸 나눔 글자 수:
+	Export value	내보내기 값
+	Special:	특수:
+	Validation	유효성 검사
+	Custom calculation script:	사용자 계산 스크립트:
+	Calculation	계산
+	Operation:	연산:
+	Field names with + - * / and parentheses; put \\ before spaces in names.	필드 이름과 + - * / 괄호를 쓰세요. 이름에 띄어쓰기가 있으면 앞에 \\ 를 붙이세요.
+	This script is too long to edit here ({kib} KiB); its start is shown. It is kept as it is.	스크립트가 너무 길어서({kib} KiB) 여기서는 앞부분만 보여요. 스크립트는 그대로 둬요.
+	A script edited here can be at most 256 KiB long; that change wasn't made.	여기서 편집하는 스크립트는 256 KiB까지예요. 이번 변경은 반영하지 않았어요.
+	{list} and {last}	{list}, {last}
+	PDF/A and PDF/UA	PDF/A·PDF/UA
+	Its {standard} identification was written back on its own.	{standard} 표시를 따로 다시 써 넣었어요.
+	Its {standard} identification couldn't be kept, so the file no longer says it conforms to {standard}.	{standard} 표시를 남기지 못해서, 이 파일은 더 이상 {standard}를 따른다고 표시되지 않아요.
+	The document's XMP metadata held the redacted text and was removed.	문서의 XMP 메타데이터에 가린 글자가 있어서 지웠어요.
+	Redacted area	가린 영역
+	Overlay text source	덮을 글자
+	Custom text	직접 입력
+	Code set	코드 세트
+	Search for	찾을 내용
+	{why} ({n})	{why} ({n})
+	Certificate chain	인증서 체인
+	Certificate details	인증서 정보
+	certificate	인증서
+	Digital IDs	디지털 인증서
+	Signature preview	서명 미리보기
+	This field is read-only, so it can't be signed.	읽기 전용 필드라 서명할 수 없어요.
+	{action} (signature action)	{action}(서명 동작)
+	My stamps	내 도장
+	Custom stamps	직접 만든 도장
+	Custom stamp	직접 만든 도장
+	This document has more than {n} tags, the most PdfCraft reads. Later tags are not listed.	태그가 {n}개를 넘어요. PdfCraft는 거기까지만 읽어서 그 뒤 태그는 목록에 없어요.
+	Tag properties	태그 속성
+	Marked content	표시된 내용
+	Checking Options ({on} of {all} in all categories)	검사 옵션 (전체 {all}개 중 {on}개)
+	Rules	규칙
+	Accessibility results	접근성 검사 결과
+	{rule} - {status}	{rule} - {status}
+	This document has more than {n} tags, the most PdfCraft reads. Figures in later tags are not listed.	태그가 {n}개를 넘어요. PdfCraft는 거기까지만 읽어서 그 뒤 태그의 그림은 목록에 없어요.
+	Figure	그림
+	No tagged figures were found in the first {n} tags. This document has more tags than PdfCraft reads, so later figures are not listed.	처음 {n}개 태그에서 태그 붙은 그림을 찾지 못했어요. 태그가 PdfCraft가 읽는 개수보다 많아서 그 뒤 그림은 목록에 없어요.
+	Action name	동작 이름
+	Step to add	넣을 단계
+	No free file name for {name}	{name}에 쓸 빈 파일 이름이 없어요
+	Switch to List view to change the pages it takes	넣을 페이지를 바꾸려면 목록 보기로 바꾸세요
+	{k} of {n}	{n}개 중 {k}
+	Card size	카드 크기
+	Drop to add the files	놓으면 파일을 추가합니다
+	Enter valid page numbers	올바른 페이지 번호를 넣으세요
+	Differences	다른 점
+	Image resolution	이미지 해상도
+	Create PDF from Images	이미지로 PDF 만들기
+	the new document could not be opened	새 문서를 열지 못했어요
+	the file has no content	파일에 내용이 없어요
+	A script in this form failed.	양식의 스크립트가 실패했어요.
+	A script in this form failed: {error}	양식의 스크립트가 실패했어요: {error}
+	A script in this document failed.	문서의 스크립트가 실패했어요.
+	A script in this document failed: {error}	문서의 스크립트가 실패했어요: {error}
+	A document script couldn't run: {detail}	문서 스크립트를 실행하지 못했어요: {detail}
+	{notice} — Document: {name}	{notice} — 문서: {name}
+	Built-in	기본 엔진
+	Engine	엔진
+	Both engines, combined as the Strategy says	두 엔진을 같이 써서 '방식'대로 합치기
+	Primary only	기본 엔진만
+	Confidence weighted	신뢰도 가중
+	ROVER vote	ROVER 투표
+	Editable text	편집 가능한 글자
+	Writes a new document of visible text; the scan is not changed	보이는 글자로 새 문서를 만들어요. 스캔 원본은 바꾸지 않아요
+	Combine engines	엔진 합치기
+	Straighten pages scanned sideways or upside down	옆으로 눕거나 거꾸로 스캔된 페이지 바로 세우기
+	Straighten skewed text lines	기울어진 글줄 바로잡기
+	Remove scan speckle	스캔 잡티 없애기
+	Black and white (binarize)	흑백으로(이진화)
+	Skip	건너뛰기
+	Skip pages that already have text	이미 글자가 있는 페이지 건너뛰기
+	Pages with renderable text are left alone and reported as skipped	글자가 있는 페이지는 그대로 두고 건너뛴 것으로 알려 줘요
+	Skip files that already have text	이미 글자가 있는 파일 건너뛰기
+	In multiple files: a file with any text is its own skipped bucket, and nothing is written for it	여러 파일일 때: 글자가 조금이라도 있는 파일은 따로 건너뛴 묶음이 되고, 그 파일로는 아무것도 저장하지 않아요
+	Force OCR (override skip options)	강제로 OCR(건너뛰기 무시)
+	Reads pages and files even where the skip options would leave them alone	건너뛰기 옵션이 있어도 모든 페이지와 파일을 읽어요
+	Couldn't download the text recognition models: {e}	글자 인식 모델을 내려받지 못했어요: {e}
+	Downloading the text recognition models…	글자 인식 모델 내려받는 중…
+	Several files have the same name, so their results would overwrite each other; nothing was written: {list}	이름이 같은 파일이 여러 개라 결과가 서로 덮어써져서 아무것도 저장하지 않았어요: {list}
+	The output folder already holds files of these names; nothing was written: {list}	저장할 폴더에 같은 이름의 파일이 이미 있어서 아무것도 저장하지 않았어요: {list}
+	{name}: {n} low-confidence word(s) on pages {pages}	{name}: {pages}쪽에 신뢰도 낮은 단어 {n}개
+	; {n} files already had text	; {n}개 파일은 이미 글자가 있었어요
+	; cancelled — {n} files were not run	; 취소함 — {n}개 파일은 실행하지 않았어요
+	Re-reading the region…	영역 다시 읽는 중…
+	Re-reading the page…	페이지 다시 읽는 중…
+	The re-read was cancelled; the words are unchanged	다시 읽기를 취소해서 단어는 그대로예요
+	The region was read again; its words were replaced (undo in the panel)	영역을 다시 읽어 단어를 바꿨어요(패널에서 되돌리기 가능)
+	The page was read again; its words were replaced (undo in the panel)	페이지를 다시 읽어 단어를 바꿨어요(패널에서 되돌리기 가능)
+	Cancelled — {n} words were read on {m} of {t} pages; the rest were not read	취소함 — {t}쪽 중 {m}쪽에서 단어 {n}개를 읽었고 나머지는 읽지 않았어요
+	OCR complete — no text recognized on this page.	OCR 완료 — 이 페이지에서는 글자를 찾지 못했어요.
+	Read {n} words on {m} of {t} pages	{t}쪽 중 {m}쪽에서 단어 {n}개를 읽었어요
+	Accept or reject the OCR review of the other document before running OCR here	여기서 OCR을 하기 전에 다른 문서의 OCR 검토를 적용하거나 버리세요
+	The page's words were applied as one undoable step ({n} words)	페이지 단어를 한 번에 되돌릴 수 있게 적용했어요(단어 {n}개)
+	Recognized text applied ({n} words, one undoable step)	인식한 글자를 적용했어요(단어 {n}개, 한 번에 되돌리기 가능)
+	Wrote {name}	{name} 저장함
+	skipped	건너뜀
+	verified	확인됨
+	{n} word(s) to review	검토할 단어 {n}개
+	Recognized text	인식한 글자
+	The selected word is gone; choose another	선택한 단어가 없어졌어요. 다른 단어를 고르세요
+	Select a word on the page to inspect it	페이지에서 단어를 선택하면 자세히 볼 수 있어요
+	Word	단어
+	removed	지움
+	corrected	고침
+	unreviewed	검토 안 함
+	Corrected text	고친 글자
+	Corrected text (Enter commits)	고친 글자(Enter로 적용)
+	+ Dictionary	+ 사전
+	Verified	확인함
+	Undo the last review change (Ctrl+Z)	마지막 검토 변경 되돌리기(Ctrl+Z)
+	Suggestions	추천 단어
+	The built-in engine (pure Rust)	기본 엔진(순수 Rust)
+	The tesseract program, run as an external process	tesseract 프로그램(외부 프로세스로 실행)
+	Use the chosen engine's reading alone	고른 엔진 결과만 쓰기
+	Add a second engine's reading when the first is unsure	첫 엔진이 확실하지 않을 때 두 번째 엔진 결과 더하기
+	Always read with both engines and merge the words	늘 두 엔진으로 읽고 단어 합치기
+	Strategy	방식
+	Auto-rotate	자동 회전
+	Turns pages scanned sideways or upside down upright before reading	읽기 전에 옆으로 눕거나 거꾸로 된 페이지를 바로 세워요
+	Deskew	기울기 보정
+	Straightens skewed text lines before reading	읽기 전에 기울어진 글줄을 바로잡아요
+	Denoise	잡티 제거
+	A 3×3 median filter against scan speckle	3×3 중앙값 필터로 스캔 잡티를 없애요
+	Binarize	이진화
+	Sauvola binarization: ink to black, paper to white	Sauvola 이진화: 잉크는 검정, 종이는 흰색으로
+	Pages to read	읽을 페이지
+	From page	시작 페이지
+	To page	끝 페이지
+	Run OCR	OCR 실행
+	Cancel re-read	다시 읽기 취소
+	Accept	적용
+	Reject	버리기
+	Page verified	페이지 확인함
+	Mark this page as reviewed (Ctrl+T)	이 페이지를 검토 끝으로 표시(Ctrl+T)
+	Next uncertain	다음 불확실한 단어
+	F8: next word to review; Shift+F8 goes back	F8: 다음 검토할 단어, Shift+F8: 이전으로
+	Previous uncertain	이전 불확실한 단어
+	Shift+F8: the previous word to review	Shift+F8: 이전 검토할 단어
+	OCR options	OCR 옵션
+	PAGE	페이지
+	AVG CONFIDENCE	평균 신뢰도
+	LOW-CONFIDENCE WORDS	신뢰도 낮은 단어
+	VERIFIED %	확인 비율 %
+	ENGINE · STRATEGY	엔진 · 방식
+	Source page	원본 페이지
+	Re-OCR this region	이 영역 다시 OCR
+	Re-OCR entire page	페이지 전체 다시 OCR
+	Accept entire page	페이지 전체 적용
+	Reject entire page	페이지 전체 버리기
+	Click a word to inspect it; drag a rectangle to re-read part of the page	단어를 누르면 자세히 보고, 사각형으로 끌면 그 부분만 다시 읽어요
+	CONFIDENCE	신뢰도
+	HIGH (>= 90%)	높음(90% 이상)
+	MEDIUM (70-89%)	보통(70~89%)
+	LOW (< 70%)	낮음(70% 미만)
+	Image optimization	이미지 최적화
+	Measuring…	크기 재는 중…
+	Optimizing… reading the pages	최적화 중… 페이지 읽는 중
+	Optimizing… reading page {d} of {t}	최적화 중… {t}쪽 중 {d}쪽 읽는 중
+	The browser's print dialog decides copies, two-sided printing and colour.	매수, 양면 인쇄, 색상은 브라우저 인쇄 창에서 정합니다.
+	A form field has text that can't be kept yet.	아직 그대로 인쇄할 수 없는 글자가 양식 필드에 있어요.
+	There is no document to print.	인쇄할 문서가 없어요.
+	Detecting paper…	용지 확인 중…
+	The printer's paper sizes are still being read	프린터 용지 크기를 읽는 중이에요
+	Selects paper size and orientation from the printer driver. For paper tray, print quality or other driver defaults, use Properties…	프린터 드라이버에서 용지 크기와 방향을 고릅니다. 용지함, 인쇄 품질 같은 다른 설정은 속성…
+	Page setup dialog is not available on this system.	이 컴퓨터에서는 페이지 설정 창을 쓸 수 없어요.
+	Page Setup…	페이지 설정…
+	Reading the printer's settings…	프린터 설정을 읽는 중…
+	Custom scale	배율 직접 입력
+	Creep:	안쪽 밀림 보정:
+	Moves each sheet's pages toward the fold by this much more than the sheet outside it, so the margins match once the booklet is folded and trimmed.	안쪽 장일수록 페이지를 접는 선 쪽으로 이만큼 더 옮겨서, 책자를 접고 재단한 뒤 여백이 맞게 해요.
+	Print colours as black	모든 색을 검정으로 인쇄
+	Prints the pages as pure black and white pictures: everything that isn't white comes out solid black, with no grey screen.	흰색이 아닌 부분은 전부 진한 검정으로 찍어요. 회색 망점 없이 흑백으로만 나와요.
+	The creep moves the innermost sheet's pages too far for this many pages. Reduce Creep.	페이지 수에 비해 안쪽 밀림 보정 값이 너무 커요. 값을 줄이세요.
+	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	스캔 그림을 그 자리에서 정리해요. 페이지의 인식된 글자, 주석, 링크는 그대로 둬요.
+	Filters	필터
+	Background removal	배경 지우기
+	Evens out the paper so a grey or yellowed background turns white, and darkens faint strokes. 0 is off.	회색이나 누렇게 바랜 종이를 흰색으로 맞추고 흐린 획은 진하게 해요. 0이면 꺼짐.
+	Edge shadow removal	가장자리 그림자 지우기
+	Lightens shadows along the edges of the scan, such as a book's gutter or a copier's dark border	책 안쪽 접힌 부분이나 복사기의 검은 테두리처럼 스캔 가장자리의 그림자를 밝게 해요
+	Despeckle	잡티 제거
+	Removes isolated dark specks such as dust and scanner noise. The only filter black and white scans take.	먼지나 스캐너 잡음 같은 작은 검은 점을 없애요. 흑백 스캔에는 이 필터만 적용돼요.
+	Enhance Scanned File	스캔 파일 보정
+	Enhance	보정
+	No scanned pages were cleaned up.	정리한 스캔 페이지가 없어요.
+	Enhancing scans… image {d} of {t}	스캔 보정 중… {t}개 중 {d}번째 이미지
