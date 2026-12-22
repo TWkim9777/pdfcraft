@@ -27,6 +27,7 @@
 	Window	창
 	Help	도움말
 	All tools	모든 도구
+	Read	읽기
 	Convert	변환
 	E-Sign	서명·인감
 	Combine files	PDF 합치기
@@ -40,10 +41,11 @@
 	Seal Stamp	인감 날인
 	Open file	파일 열기
 	Recommended tools	자주 쓰는 도구
+	More	더 보기
+	Less	접기
 	Save	저장
 	Cancel	취소
 	Close	닫기
-# 도구 막대·도구 막대 편집 창·툴팁에 남은 영어 (2026-12-18)
 	Full screen mode with menu bar	메뉴 막대 있는 전체 화면
 	Show or hide the side panel	옆 패널 보이기/숨기기
 	Show or hide the Tools panel	도구 패널 보이기/숨기기
@@ -84,20 +86,96 @@
 	This tool is already on the toolbar, grouped with other tools. To remove it, close this drawer, pick the tool from its group on the toolbar, then reopen the drawer and drag the tool's button into this list.	이미 도구 막대에 다른 도구와 묶여 있어요. 빼려면 이 창을 닫고 도구 막대의 묶음에서 이 도구를 고른 뒤, 창을 다시 열어 도구 버튼을 이 목록으로 끌어다 놓으세요.
 	Tear Off Group	묶음 떼어 내기
 	Drawer Menu	창 메뉴
-# 0.23.1-kr3: 환경설정·도구·상태 문구 보강 및 자연스러운 한국어 다듬기
 	Navigation rail side	옆 막대 위치
 	Page navigation controls	페이지 이동 도구
 	In the rail	옆 막대 안
 	In a bar at the top	위쪽 막대
 	Recent files to keep	최근 파일 개수
 	Lowering this forgets the oldest files. At 0 there is no list.	줄이면 오래된 파일부터 목록에서 빠집니다. 0이면 목록을 남기지 않습니다.
+	Use system title bar	시스템 제목 표시줄 사용
 	Show a basic title bar for the window buttons instead of the tab strip.	탭 줄 대신 창 버튼용 기본 제목 표시줄을 씁니다.
 	Reset Section	이 항목 기본값으로
 	Coming soon	준비 중
 	Check for updates when PdfCraft starts	시작할 때 업데이트 확인
+	Reopen the files that were open when PdfCraft last closed	마지막으로 닫을 때 열려 있던 파일 다시 열기
 	Reload documents when their files change on disk	파일이 바뀌면 문서 다시 불러오기
 	Restore the last view (page, zoom and page display) when a document is opened again	문서를 다시 열 때 마지막 보기(페이지·배율·보기 방식) 유지
 	Show a notice when a document is secured	보안이 걸린 문서를 열 때 알림 표시
 	Show validation marks over signed signatures	전자서명 위에 유효성 표시
 	Edit toolbar	도구 막대 편집
 	Toolbar	도구 막대
+	General & Interface	일반 및 화면
+	Interface language	화면 언어
+	Interface size	화면 크기
+	Auto follows the system's text size. Pages always render at the display's full resolution.	자동은 시스템 글자 크기를 따릅니다. 페이지는 항상 화면의 최대 해상도로 표시됩니다.
+	Tools panel side	도구 패널 위치
+	Animation effects	애니메이션 효과
+animation effects	Use system setting	시스템 설정 사용
+animation effects	On	켜기
+animation effects	Off	끄기
+theme	Appearance	모양
+	Show Page Edge Shadows	페이지 가장자리 그림자 표시
+	Highlight fields	양식 필드 강조 표시
+	Reading colours	읽기 색상
+	Text	글자
+	Page background	페이지 배경
+	Only change the colour of black text or line art	검은 글자나 선 그림의 색상만 바꾸기
+	Change the colour of line art as well as text	글자뿐 아니라 선 그림 색상도 바꾸기
+	Colours are remapped while rendering; the document itself never changes.	화면 표시 색상만 바뀌며 원본 문서는 변경되지 않습니다.
+	Off	끄기
+	Black on white	흰 배경에 검은 글자
+	White on black	검은 배경에 흰 글자
+	Yellow on black	검은 배경에 노란 글자
+	Green on black	검은 배경에 초록 글자
+	Documents and view	문서 및 보기
+	Default workspace mode	기본 작업 공간 모드
+	Used when opening PDFs. An explicit launch or control mode takes precedence for the session.	PDF를 열 때 기본으로 사용합니다. 실행 옵션으로 지정한 모드가 있으면 그 모드가 우선합니다.
+	Show form field reminder	양식 필드 안내 표시
+	Default page display	기본 페이지 표시
+	Single page	한 페이지
+	Two-page view	두 페이지 보기
+	Continuous scrolling	연속 스크롤
+	Show gaps between pages	페이지 사이 간격 표시
+	Hide gaps to join page edges. Margins inside the PDF remain unchanged.	간격을 숨겨 페이지 가장자리를 잇습니다. PDF 안의 여백은 바뀌지 않습니다.
+	Full screen fills the screen with one page at a time	전체 화면에서 한 번에 한 페이지씩 화면 채우기
+	Turn off to keep the page display, such as continuous scrolling, in full screen.	끄면 전체 화면에서도 연속 스크롤 등 현재 페이지 표시 방식을 그대로 유지합니다.
+	Esc leaves full screen	Esc 키로 전체 화면 나가기
+	Turn off so that only Ctrl+L (⌘L on macOS) leaves full screen, as for a kiosk display.	끄면 키오스크 화면처럼 Ctrl+L(macOS는 ⌘L)로만 전체 화면에서 나갈 수 있습니다.
+	Default zoom	기본 확대/축소
+	Fit to width	폭에 맞춤
+	Zoom to page level	페이지 크기에 맞춤
+	Custom	사용자 지정
+	Used when a PDF doesn't ask for a layout or zoom. Continuous scrolling never snaps between pages.	PDF가 레이아웃이나 확대/축소를 지정하지 않을 때 사용됩니다. 연속 스크롤에서는 페이지 사이에 스냅되지 않습니다.
+	Custom zoom (%)	사용자 지정 배율 (%)
+	Always use my default zoom and page layout	항상 내 기본 배율 및 페이지 레이아웃 사용
+	Open web and email addresses written in the page text	본문 텍스트에 적힌 웹 주소 및 이메일 열기
+	Only web (http, https) and email addresses open, and PdfCraft asks first, as for other links.	웹(http, https)과 이메일 주소만 열리며, 다른 링크처럼 열기 전에 먼저 확인합니다.
+	Footer excluded from text selection (% of page height)	텍스트 선택 시 제외할 하단 영역 (페이지 높이 대비 %)
+	Skip text in the bottom part of each page when selecting and copying. Set to 0 to include the whole page.	선택 및 복사 시 각 페이지 아래쪽 머리글/바닥글 영역을 건너뜁니다. 0으로 설정하면 페이지 전체를 포함합니다.
+	Units	단위
+	For page sizes and margins.	페이지 크기 및 여백에 사용됩니다.
+	Show art, trim and bleed boxes	아트, 재단 및 도련 상자 표시
+	Box edge marks: bleed has one tick, trim has two, and art has three.	상자 모서리 눈금: 도련(Bleed)은 1개, 재단(Trim)은 2개, 아트(Art)는 3개로 표시됩니다.
+	Scroll speed (mouse wheel and arrow keys)	스크롤 속도(마우스 휠 및 화살표 키)
+scroll speed	Slow	느리게
+scroll speed	Normal	보통
+scroll speed	Fast	빠르게
+	Invert middle-button drag	가운데 버튼(휠 클릭) 드래그 방향 반전
+	Panning or auto-scrolling with the middle (wheel) button moves the page the other way.	마우스 가운데(휠) 버튼으로 화면을 끌거나 자동 스크롤할 때 반대 방향으로 이동합니다.
+	Comment	주석
+	Name on new comments	새 주석에 표시할 작성자 이름
+	Hide hover previews for highlights without comment text	메모가 없는 형광펜 강조는 마우스 오버 미리보기 숨기기
+	Flatten Fill & Sign when saving	저장할 때 채우기 및 서명 병합(고정)
+	Text, marks and signatures become part of the page. Other comments stay editable.	입력한 글자, 표시, 서명이 페이지의 일부로 고정됩니다. 일반 주석은 계속 편집할 수 있습니다.
+	Otherwise, ask on the first save after a signature is placed	병합하지 않을 경우, 서명을 넣은 뒤 처음 저장할 때 잠글지 묻기
+	Fill & Sign dates	채우기 및 서명 날짜 형식
+	Date format	날짜 형식
+	Pattern	형식 패턴
+	Language	언어
+	Today: {date}	오늘: {date}
+	Same as interface ({language})	화면 언어와 동일 ({language})
+	Enable Acrobat JavaScript	Acrobat JavaScript 사용
+	Scripts run in a sandbox without file or network access. A script that asks to open a web page needs your permission first. With JavaScript off, Acrobat's standard format, validate and calculate functions still work.	스크립트는 파일이나 네트워크 접근이 차단된 안전한 샌드박스에서 실행됩니다. 웹 페이지를 열려는 스크립트는 먼저 사용자 허가를 요청합니다. JavaScript를 꺼도 기본 서식, 유효성 검사 및 계산 기능은 정상 작동합니다.
+	AI Integrations	AI 연동
+	Let AI agents use this window	AI 에이전트가 이 창을 제어하도록 허용
+	Agents reach the open window through pdfcraft-cli mcp, on the Control Port (0: any free port).	에이전트가 제어 포트(0: 빈 포트 자동 할당)를 통해 pdfcraft-cli mcp로 열려 있는 창에 연결합니다.
