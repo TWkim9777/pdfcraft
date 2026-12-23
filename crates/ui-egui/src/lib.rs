@@ -484,6 +484,8 @@ pub struct PdfCraftApp {
     /// Preferences: ask for a newer release when the desktop app starts (#5737). Off, the app
     /// asks only from Help ▸ Check for updates.
     pub update_check_at_start: bool,
+    /// 한국어판: PDF를 열 때마다 새 창으로 열기(환경설정 스위치, 다음 실행부터 적용).
+    pub open_files_in_new_window: bool,
     /// Local calendar day on which an available update was last shown.
     pub(crate) last_update_prompt_day: Option<(i64, u32, u32)>,
     /// Optional host cleanup invoked once in `eframe::App::on_exit` (e.g. Nightly session record).

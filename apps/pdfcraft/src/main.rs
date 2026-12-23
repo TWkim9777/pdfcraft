@@ -409,6 +409,10 @@ fn main() -> eframe::Result {
     let startup_time = std::time::Instant::now();
     startup_stage(startup_time, "claiming application instance");
     let files = single_instance::absolute(&files);
+    // 한국어판: 환경설정 '새 창으로 열기'가 켜져 있으면 떠 있는 창에 넘기지 않고 이 실행이 제 창을 연다
+    // (--new-window와 같음). '합치기'로 넘기는 실행(--combine)은 그대로 넘긴다.
+    let may_hand_off = may_hand_off
+        && (combine || !pdfcraft_ui_egui::settings::open().get().layout.open_files_in_new_window.unwrap_or(false));
     let instance = match single_instance::claim(&files, may_hand_off, combine, launch_profile::current().root()) {
         single_instance::Claim::HandedOff => return Ok(()),
         single_instance::Claim::Primary(server) => Some(server),

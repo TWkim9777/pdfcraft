@@ -585,3 +585,4 @@ scroll speed	Fast	빠르게
 	Enhance	보정
 	No scanned pages were cleaned up.	정리한 스캔 페이지가 없어요.
 	Enhancing scans… image {d} of {t}	스캔 보정 중… {t}개 중 {d}번째 이미지
+	Open each PDF in its own window	PDF를 열 때마다 새 창으로 열기
