@@ -34,6 +34,7 @@ Source: "..\..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\assets\app-icon\LICENSE-document.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\assets\fonts\OFL-*.txt"; DestDir: "{app}\fonts"; Flags: ignoreversion
 Source: "combine-pdf-kr.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\dist\tesseract\*"; DestDir: "{app}\tesseract"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\dist\update-pdfcraft-kr.cmd"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\..\dist\.release-tag.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 

@@ -130,6 +130,72 @@ jobs:
           RUSTFLAGS: "-C target-feature=+crt-static"
         run: cargo build --release --target x86_64-pc-windows-msvc -p pdfcraft -p pdfcraft-cli
 
+      - name: 글자 인식(tesseract)과 한글·영어 자료 준비
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          # 공식 배포처만 쓰고 SHA256이 다르면 멈춘다.
+          # tesseract: github.com/tesseract-ocr/tesseract 5.5.3 릴리스의 윈도우 설치 파일
+          # 언어 자료: github.com/tesseract-ocr/tessdata_best (커밋 고정)
+          $setupUrl = 'https://github.com/tesseract-ocr/tesseract/releases/download/5.5.3/tesseract-ocr-w64-setup-5.5.3.20260724.exe'
+          $setupSha = 'bee9e3434bd94fd65387d9be28cd467a41f61b1275383b55b0f59a1331270ae4'
+          $dataCommit = 'e12c65a915945e4c28e237a9b52bc4a8f39a0cec'
+          $data = @{
+            'kor.traineddata' = 'f888d4038348a0c3d25151e7f452bda0d74ca275b18cab146798bcbb94084fff'
+            'eng.traineddata' = '8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba'
+          }
+          function Get-Checked($url, $out, $sha) {
+            Invoke-WebRequest -Uri $url -OutFile $out
+            $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $out).Hash.ToLowerInvariant()
+            if ($got -ne $sha) { throw "해시가 다릅니다: $out ($got)" }
+          }
+          $tmp = Join-Path $env:RUNNER_TEMP 'tess'
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          $setup = Join-Path $tmp 'tesseract-setup.exe'
+          Get-Checked $setupUrl $setup $setupSha
+          $inst = Join-Path $tmp 'installed'
+          $p = Start-Process -FilePath $setup -ArgumentList '/S', "/D=$inst" -Wait -PassThru
+          if (-not (Test-Path (Join-Path $inst 'tesseract.exe'))) { throw "tesseract 설치 실패 (종료 코드 $($p.ExitCode))" }
+          $dest = 'dist/tesseract'
+          New-Item -ItemType Directory -Force -Path "$dest/tessdata" | Out-Null
+          # 프로그램과 DLL만 넣는다(학습 도구·제거 프로그램·문서는 뺀다).
+          Copy-Item (Join-Path $inst 'tesseract.exe') $dest
+          # tesseract.exe가 실제로 불러오는 DLL만 넣는다(학습용 도구·ICU 등은 빼서 약 50MB 줄임).
+          $dlls = @('libarchive-13.dll', 'libb2-1.dll', 'libbrotlicommon.dll', 'libbrotlidec.dll', 'libbz2-1.dll', 'libcurl-4.dll', 'libdeflate.dll', 'libexpat-1.dll', 'libgcc_s_seh-1.dll', 'libgif-7.dll', 'libiconv-2.dll', 'libidn2-0.dll', 'libintl-8.dll', 'libjbig-0.dll', 'libjpeg-8.dll', 'libleptonica-6.dll', 'liblerc.dll', 'liblz4.dll', 'liblzma-5.dll', 'libopenjp2-7.dll', 'libpng16-16.dll', 'libpsl-5.dll', 'libsharpyuv-0.dll', 'libssh2-1.dll', 'libstdc++-6.dll', 'libtesseract-5.dll', 'libtiff-6.dll', 'libunistring-5.dll', 'libwebp-7.dll', 'libwebpmux-3.dll', 'libwinpthread-1.dll', 'libzstd.dll', 'zlib1.dll')
+          foreach ($dll in $dlls) {
+            $src = Join-Path $inst $dll
+            if (-not (Test-Path $src)) { throw "tesseract DLL 없음: $dll" }
+            Copy-Item $src $dest
+          }
+          # tsv 출력 설정 등 config 폴더는 필요하다. 언어 자료(*.traineddata)는 아래에서 따로 받는다.
+          foreach ($sub in 'configs', 'tessconfigs') {
+            $src = Join-Path $inst "tessdata/$sub"
+            if (Test-Path $src) { Copy-Item $src "$dest/tessdata/" -Recurse }
+          }
+          foreach ($name in $data.Keys) {
+            Get-Checked "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/$dataCommit/$name" "$dest/tessdata/$name" $data[$name]
+          }
+          Copy-Item packaging/windows/tesseract-NOTICE.txt $dest
+          & "$dest/tesseract.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "tesseract가 실행되지 않음(DLL 누락 가능)" }
+          & "$dest/tesseract.exe" --list-langs
+          # 한글 그림을 하나 그려서 실제로 읽히는지 본다.
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap 900, 160
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.Clear([System.Drawing.Color]::White)
+          $font = New-Object System.Drawing.Font 'Malgun Gothic', 40
+          $g.DrawString('대장균군 음성 적합', $font, [System.Drawing.Brushes]::Black, 20, 40)
+          $g.Dispose()
+          $png = Join-Path $env:RUNNER_TEMP 'kr-ocr-test.png'
+          $bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+          $env:TESSDATA_PREFIX = "$dest/tessdata"
+          $read = & "$dest/tesseract.exe" $png - -l kor+eng 2>$null | Out-String
+          Write-Host "글자 인식 시험: $read"
+          if (($read -replace '\s', '') -notmatch '대장균군') { throw "한글 글자 인식 시험 실패" }
+          $size = (Get-ChildItem -Recurse $dest | Measure-Object -Property Length -Sum).Sum
+          Write-Host ("tesseract 폴더 크기: {0:N1} MB" -f ($size / 1MB))
       - name: 버전 및 릴리스 태그 계산
         id: meta
         shell: pwsh
@@ -214,6 +280,7 @@ jobs:
           Copy-Item target/x86_64-pc-windows-msvc/release/pdfcraft-cli.exe dist/portable/
           Copy-Item dist/update-pdfcraft-kr.cmd dist/portable/
           Copy-Item packaging/windows/combine-pdf-kr.ps1 dist/portable/
+          Copy-Item dist/tesseract dist/portable/ -Recurse
           Copy-Item dist/.release-tag.txt dist/portable/
           Copy-Item packaging/windows/portable.txt dist/portable/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE dist/portable/

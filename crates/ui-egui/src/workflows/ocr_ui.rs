@@ -69,10 +69,11 @@ impl Default for OcrDraft {
             pages: OcrPages::All,
             from: 1,
             to: 1,
-            language: "en".into(),
+            // 한국어판: 한글과 영어를 같이 읽는다(설치 파일에 tesseract와 한글·영어 자료가 들어 있다).
+            language: "ko+en".into(),
             dpi: 300,
             text_pages: false,
-            engine: EngineChoice::default(),
+            engine: EngineChoice::Tesseract,
             strategy: MergeStrategy::default(),
             auto_rotate: false,
             deskew: false,
@@ -588,6 +589,77 @@ impl PdfCraftApp {
         self.start_ocr_pages(ctx, scan.doc, &[scan.page], settings, true);
     }
 
+    /// 한국어판: 찾기(Ctrl+F)를 했는데 문서가 글자 없는 스캔본이라 하나도 안 찾아지면 '글자 인식할까요?'를
+    /// 한 번 묻는다. 모든 페이지의 글자를 다 읽은 뒤에만, 찾는 말이 있고 결과가 0개일 때, 지금 페이지가
+    /// 그림으로 덮여 있고 어느 페이지에도 글자가 없을 때만 묻는다. 같은 실행 중 문서마다 한 번만.
+    pub(crate) fn offer_ocr_for_find(&mut self) {
+        if self.prompts.find_ocr.is_some() || self.modal_open() || self.ocr_run.is_some() || self.ocr_batch_running() {
+            return;
+        }
+        let Some((vi, doc)) = self.active_ids() else { return };
+        if self.find_ocr_asked.contains(&doc) {
+            return;
+        }
+        let view = &self.views[vi];
+        let Some(find) = view.find.as_ref() else { return };
+        if find.case_query.trim().is_empty() || !find.matches.matches().is_empty() {
+            return;
+        }
+        let Some(document) = self.session.get(doc) else { return };
+        if document.read_only_reason.is_some() || !document.allows_modification() {
+            return;
+        }
+        let pages = document.info.pages.len();
+        let texts = &view.session.texts;
+        if pages == 0 || texts.len() < pages {
+            return;
+        }
+        if texts.values().any(|t| t.glyphs.iter().any(|g| !g.text.trim().is_empty())) {
+            return;
+        }
+        let page = view.current();
+        let Some(info) = document.info.pages.get(page) else { return };
+        let page_area = f64::from(info.width) * f64::from(info.height);
+        let covered = document.page_images(page).iter().any(|i| {
+            let [x0, y0, x1, y1] = i.visible_rect.unwrap_or(i.rect);
+            page_area > 0.0 && ((x1 - x0) * (y1 - y0)).abs() >= 0.5 * page_area
+        });
+        if !covered {
+            return;
+        }
+        self.find_ocr_asked.insert(doc);
+        let prompt = craft::ui::dialog::StandardPrompt::custom(tl!(
+            "This PDF is a scan with no text, so nothing can be found. Recognize its text? It is read on this computer only, and the file itself doesn't change until you save."
+        ))
+        .title(tl!("Recognize text to search?"))
+        .button(craft::ui::dialog::PromptChoice::Proceed, tl!("Recognize text"))
+        .button(craft::ui::dialog::PromptChoice::Cancel, tl!("Not now"))
+        .default_choice(craft::ui::dialog::PromptChoice::Proceed)
+        .instance("find-ocr");
+        let dialog = self.dialogs.open(prompt);
+        self.prompts.find_ocr = Some((dialog, doc));
+    }
+
+    /// 한국어판: 찾기에서 '글자 인식'을 고르면 모든 페이지를 한글+영어로 읽는다. 끝나면 찾기를 다시 돌린다.
+    pub(crate) fn start_find_ocr(&mut self, ctx: &egui::Context, doc: DocId) {
+        if let Some(why) = self.ocr_start_refusal(doc) {
+            self.notify(why);
+            return;
+        }
+        let mut settings = self.ocr_draft.settings();
+        if pdfcraft_engine::ocr::engine_unavailable_reason(EngineChoice::Tesseract).is_none() {
+            settings.engine = EngineChoice::Tesseract;
+            settings.language = "ko+en".into();
+        } else if let Some(why) = pdfcraft_engine::ocr::engine_unavailable_reason(settings.engine) {
+            self.notify(why);
+            return;
+        }
+        settings.output_mode = OutputMode::Searchable;
+        settings.skip_text_pages = true;
+        self.find_after_ocr = Some(doc);
+        self.start_ocr_pages(ctx, doc, &[], settings, false);
+    }
+
     /// Edit found a scan but no engine can read it. The page is set aside until one can (rather
     /// than judged again every frame), and the web build starts downloading the models, as
     /// Recognize Text does. After a failed download it doesn't try again by itself: Recognize
@@ -1079,6 +1151,13 @@ impl PdfCraftApp {
                     && let Some(view) = self.views.iter_mut().find(|v| v.id == doc)
                 {
                     view.document_changed(ctx, &info);
+                }
+                // 한국어판: 찾기에서 시작한 인식이면 찾던 말을 이어서 찾는다(글자는 다시 읽히는 대로 결과에 붙는다).
+                if self.find_after_ocr == Some(doc) {
+                    self.find_after_ocr = None;
+                    if let Some(view) = self.views.iter_mut().find(|v| v.id == doc) {
+                        view.rerun_find();
+                    }
                 }
                 // An automatic run that found nothing (a page that has text of its own) says nothing.
                 if automatic && words == 0 {

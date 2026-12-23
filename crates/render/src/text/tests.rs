@@ -4494,3 +4494,21 @@ fn an_unattached_alphabetic_mark_reads_with_the_glyphs_at_its_place() {
     let text = layout(v).plain_text();
     assert_eq!(text, "שלום\u{345}ab");
 }
+
+#[test]
+fn hangul_is_found_whatever_its_spacing() {
+    // 한국어판: 스캔본 글자 인식이 '대 장 균 군'처럼 쪼개 읽어도 '대장균군'으로 찾고, 반대도 찾는다.
+    let mut v = Vec::new();
+    word(&mut v, "대", 10.0, 10.0, 6.0);
+    word(&mut v, "장", 60.0, 10.0, 6.0);
+    word(&mut v, "균", 110.0, 10.0, 6.0);
+    word(&mut v, "군", 160.0, 10.0, 6.0);
+    word(&mut v, "음성", 220.0, 10.0, 6.0);
+    let t = layout(v);
+    assert_eq!(t.plain_text(), "대 장 균 군 음성");
+    assert_eq!(t.find_opts("대장균군", false, false), vec![0..4]);
+    assert_eq!(t.find_opts("대장균 군", false, false), vec![0..4]);
+    assert_eq!(t.find_opts("대 장 균 군", false, false), vec![0..4], "as written is found once, not twice");
+    assert_eq!(t.find_opts("군음성", false, false), vec![3..6]);
+    assert!(t.find_opts("대장균군음성x", false, false).is_empty());
+}

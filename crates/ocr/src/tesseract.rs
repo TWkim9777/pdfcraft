@@ -144,7 +144,25 @@ fn locate(configured: Option<std::ffi::OsString>, search: impl FnOnce() -> Optio
 /// directory, which is neither stable nor a safe place to find a program. Also named by
 /// `ocr_status` (the engine reports where it would look, without probing).
 pub fn path_search() -> Option<PathBuf> {
-    path_search_in(std::env::split_paths(&std::env::var_os("PATH")?))
+    // 한국어판: 설치 파일이 프로그램 폴더의 `tesseract` 아래에 함께 넣은 tesseract를 먼저 쓴다.
+    bundled().or_else(|| path_search_in(std::env::split_paths(&std::env::var_os("PATH")?)))
+}
+
+/// 한국어판 설치 파일이 넣은 tesseract: 실행 파일과 같은 폴더의 `tesseract\tesseract.exe`
+/// (언어 자료는 그 옆 `tessdata`). 실행 파일 위치에서만 찾고 문서 내용과는 상관없다.
+fn bundled() -> Option<PathBuf> {
+    let dir = std::env::current_exe().ok()?.parent()?.join("tesseract");
+    program_file_names().iter().map(|name| dir.join(name)).find(|candidate| program_is_executable(candidate))
+}
+
+/// `program`이 [`bundled`] tesseract면 그 옆 `tessdata` 폴더.
+fn bundled_data(program: &std::path::Path) -> Option<PathBuf> {
+    let own = bundled()?;
+    if own != program {
+        return None;
+    }
+    let data = own.parent()?.join("tessdata");
+    data.is_dir().then_some(data)
 }
 
 /// [`path_search`] over an explicit directory list (so tests can pass one).
@@ -419,6 +437,8 @@ impl TesseractCli {
                 }))
                 .env("TMP", &dir.path)
                 .env("TEMP", &dir.path)
+                // 한국어판: 함께 넣은 tesseract는 다른 설치의 TESSDATA_PREFIX가 아니라 제 옆 자료를 쓴다.
+                .envs(bundled_data(&self.program).map(|data| ("TESSDATA_PREFIX", data)))
                 .spawn()
                 .map_err(|e| OcrError::NoTesseract(format!("{} could not start: {e}", self.program.display())))?;
         let started = Instant::now();

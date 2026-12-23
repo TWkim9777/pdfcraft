@@ -391,6 +391,8 @@ impl PdfCraftApp {
             reload_changed_files: true,
             update_check_at_start: false,
             open_files_in_new_window: false,
+            find_ocr_asked: Default::default(),
+            find_after_ocr: None,
             last_update_prompt_day: None,
             at_exit: None,
             #[cfg(target_os = "windows")]
@@ -926,6 +928,7 @@ impl PdfCraftApp {
         self.process_pending_edits(ctx);
         self.poll_export();
         self.auto_ocr_scanned_page(ctx);
+        self.offer_ocr_for_find();
         self.poll_ocr(ctx);
         self.poll_optimize();
         self.poll_scan_clean();

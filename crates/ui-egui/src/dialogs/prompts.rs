@@ -25,6 +25,8 @@ pub(crate) struct OpenPrompts {
     pub(crate) lock_signatures: Option<DialogId>,
     /// The confirmation question before deleting pages.
     pub(crate) delete_pages: Option<DialogId>,
+    /// 한국어판: 글자 없는 스캔본에서 찾기를 했을 때 '글자 인식할까요?' 질문과 그 문서.
+    pub(crate) find_ocr: Option<(DialogId, DocId)>,
 }
 
 /// `name` cut to at most `max` characters by replacing its middle with "…", keeping the start and
@@ -161,6 +163,17 @@ impl PdfCraftApp {
                 // The document was closed before an answer: nothing to ask any more.
                 self.dialogs.cancel_by_id(ctx, dialog);
                 self.prompts.full_screen = None;
+            }
+        }
+        if let Some((dialog, doc)) = self.prompts.find_ocr {
+            if let Some(go) = proceeded(self.dialogs.take_by_id::<StandardPrompt>(dialog)) {
+                self.prompts.find_ocr = None;
+                if go {
+                    self.start_find_ocr(ctx, doc);
+                }
+            } else if self.session.get(doc).is_none() {
+                self.dialogs.cancel_by_id(ctx, dialog);
+                self.prompts.find_ocr = None;
             }
         }
         if let Some(dialog) = self.prompts.revert

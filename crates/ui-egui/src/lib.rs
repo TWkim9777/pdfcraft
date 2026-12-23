@@ -486,6 +486,10 @@ pub struct PdfCraftApp {
     pub update_check_at_start: bool,
     /// 한국어판: PDF를 열 때마다 새 창으로 열기(환경설정 스위치, 다음 실행부터 적용).
     pub open_files_in_new_window: bool,
+    /// 한국어판: 찾기(Ctrl+F)에서 '글자 인식할까요?'를 이미 물은 문서(같은 실행 중 한 번만 묻는다).
+    pub(crate) find_ocr_asked: std::collections::HashSet<pdfcraft_engine::DocId>,
+    /// 한국어판: 찾기에서 시작한 글자 인식이 끝나면 찾기를 다시 돌릴 문서.
+    pub(crate) find_after_ocr: Option<pdfcraft_engine::DocId>,
     /// Local calendar day on which an available update was last shown.
     pub(crate) last_update_prompt_day: Option<(i64, u32, u32)>,
     /// Optional host cleanup invoked once in `eframe::App::on_exit` (e.g. Nightly session record).

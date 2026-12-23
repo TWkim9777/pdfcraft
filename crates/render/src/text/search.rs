@@ -57,7 +57,18 @@ pub(super) fn find(page: &PageText, query: &str, sensitive: bool, whole_words: b
         let found = search(&chars, &zero_width_space, &needle, &prefix, whole_words, limit);
         hits.extend(found.into_iter().map(|hit| (hit, r)));
     }
-    if readings.len() == 1 {
+    // 한국어판: 한글은 띄어쓰기가 들쭉날쭉하고(스캔본 글자 인식은 '대 장 균 군'처럼 쪼개 읽기도 한다),
+    // 한글 사이 띄어쓰기를 빼고 한 번 더 찾는다. '대장균군'과 '대장균 군'이 서로를 찾는다.
+    let hangul = needle.iter().any(|&c| is_hangul(c));
+    if hangul {
+        let joined_needle = without_hangul_gaps(needle.iter().map(|&c| (c, 0usize)).collect(), Vec::new()).0;
+        let joined_needle: Vec<char> = joined_needle.into_iter().map(|(c, _)| c).collect();
+        let (chars, zero_width_space) = characters(page, &texts, &divided, Hyphen::Written);
+        let (chars, zero_width_space) = without_hangul_gaps(chars, zero_width_space);
+        let found = search(&chars, &zero_width_space, &joined_needle, &prefix_table(&joined_needle), whole_words, limit);
+        hits.extend(found.into_iter().map(|hit| (hit, readings.len())));
+    }
+    if readings.len() == 1 && !hangul {
         return hits.into_iter().map(|(hit, _)| hit).collect();
     }
     // Each reading's hits are in order and apart in its characters, though two can share a glyph
@@ -67,7 +78,7 @@ pub(super) fn find(page: &PageText, query: &str, sensitive: bool, whole_words: b
     hits.sort_by(|a, b| a.0.start.cmp(&b.0.start).then(b.0.end.cmp(&a.0.end)));
     // The furthest end of the hits kept from each reading. Hits come in order of start, so one
     // overlaps an earlier kept hit exactly when it starts before that hit's end.
-    let mut ends = [0usize; 3];
+    let mut ends = [0usize; 4];
     let mut kept: Vec<Range<usize>> = Vec::new();
     for (hit, r) in hits {
         if ends.iter().enumerate().all(|(other, &end)| other == r || hit.start >= end) {
@@ -81,6 +92,34 @@ pub(super) fn find(page: &PageText, query: &str, sensitive: bool, whole_words: b
         }
     }
     kept
+}
+
+/// 한글 글자(음절·자모·호환 자모).
+fn is_hangul(c: char) -> bool {
+    matches!(c, '\u{AC00}'..='\u{D7A3}' | '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}')
+}
+
+/// `chars`에서 앞뒤가 모두 한글인 띄어쓰기를 뺀다. `zero_width_space`는 `chars`와 같은 길이일 때 함께 줄인다
+/// (빈 목록이면 빈 채로 둔다).
+fn without_hangul_gaps(chars: Vec<(char, usize)>, zero_width_space: Vec<bool>) -> (Vec<(char, usize)>, Vec<bool>) {
+    let keep_flags = zero_width_space.len() == chars.len();
+    let mut out = Vec::with_capacity(chars.len());
+    let mut flags = Vec::with_capacity(zero_width_space.len());
+    for i in 0..chars.len() {
+        let c = chars[i].0;
+        if c == ' ' {
+            let before = out.last().is_some_and(|&(p, _): &(char, usize)| is_hangul(p));
+            let after = chars.get(i + 1).is_some_and(|&(n, _)| is_hangul(n));
+            if before && after {
+                continue;
+            }
+        }
+        out.push(chars[i]);
+        if keep_flags {
+            flags.push(zero_width_space[i]);
+        }
+    }
+    (out, flags)
 }
 
 /// [`super::find_in_text`]: the same search over a string (find and replace matches a paragraph's

@@ -1,0 +1,12 @@
+이 폴더의 글자 인식 프로그램과 언어 자료
+
+- Tesseract OCR 5.5.3 (tesseract.exe와 함께 들어 있는 DLL)
+  https://github.com/tesseract-ocr/tesseract
+  Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+  함께 들어 있는 DLL(Leptonica 등)은 각자의 라이선스를 따릅니다.
+
+- 한글(kor)·영어(eng) 언어 자료: tessdata_best
+  https://github.com/tesseract-ocr/tessdata_best
+  Apache License 2.0
+
+PDF크래프트 한국어판은 이 프로그램을 PC 안에서만 실행합니다. 문서를 밖으로 보내지 않습니다.
