@@ -54,7 +54,7 @@ pub const MAX_PIXELS: u32 = 64_000_000;
 
 #[derive(Debug, thiserror::Error)]
 pub enum OcrError {
-    #[error("the text recognition models are not installed (reinstall PdfCraft, or set PDFCRAFT_MODELS to the folder that holds them)")]
+    #[error("글자 인식 프로그램을 찾지 못했어요. PdfCraft 한국어판을 다시 설치해 주세요.")]
     NoModels,
     #[error("loading {0}: {1}")]
     Load(String, String),

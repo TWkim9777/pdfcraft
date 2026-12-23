@@ -151,6 +151,8 @@ impl DocView {
             }
             match outcome.text {
                 Some(t) => {
+                    // 한국어판: 찾기 때문에 읽은 스캔 페이지는 그 글자층을 쓴다.
+                    let t = self.find_ocr.texts.get(&page).cloned().unwrap_or(t);
                     self.session.texts.insert(page, t);
                     self.refresh_find_page(page);
                 }

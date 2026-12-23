@@ -280,6 +280,24 @@ jobs:
           Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE dist/portable/
           New-Item -ItemType Directory -Force -Path dist/portable/fonts | Out-Null
           Copy-Item assets/fonts/OFL-*.txt dist/portable/fonts/
+          # 설치된 모양(실행 파일 옆 tesseract 폴더) 그대로, 앱이 고르는 엔진으로 가짜 사업자등록증을 읽어 본다.
+          # 기본 설정(엔진·언어를 안 줌)으로 돌리고, PATH·TESSDATA_PREFIX에 기대지 않는다.
+          $check = Join-Path $env:RUNNER_TEMP 'kr-ocr-app'
+          New-Item -ItemType Directory -Force -Path $check | Out-Null
+          Copy-Item packaging/windows/ocr-test-biz.pdf (Join-Path $check 'biz.pdf')
+          '[{"tool":"doc_open","args":{"path":"biz.pdf"}},{"tool":"ocr_status","args":{}},{"tool":"ocr_recognize","args":{"doc":1,"skip_text_pages":false}},{"tool":"doc_save","args":{"doc":1,"path":"out.pdf"}}]' | Set-Content -Encoding utf8 (Join-Path $check 'steps.json')
+          $cli = (Resolve-Path dist/portable/pdfcraft-cli.exe).Path
+          Remove-Item Env:TESSDATA_PREFIX -ErrorAction SilentlyContinue
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          Push-Location $check
+          & $cli run --script steps.json --root . --report | Out-String | Write-Host
+          if ($LASTEXITCODE -ne 0) { Pop-Location; throw "설치본 글자 인식 시험 실패(실행 오류)" }
+          $text = & $cli text out.pdf | Out-String
+          Pop-Location
+          Write-Host "설치본 글자 인식 결과: $text"
+          foreach ($want in '가나다', '홍길동', '사업자등록증') {
+            if (($text -replace '\s', '') -notmatch $want) { throw "설치본 글자 인식 시험 실패: '$want' 없음" }
+          }
           Compress-Archive -Path dist/portable/* -DestinationPath "dist/pdfcraft-kr-${{ steps.meta.outputs.ver }}-portable.zip" -Force
 
           # GitHub 웹 편집 후에도 Inno Setup이 한글을 정확히 읽도록 UTF-8 BOM 보장

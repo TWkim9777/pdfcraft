@@ -47,6 +47,9 @@ pub(crate) struct Hotbar {
     /// 한국어판 기본 도구 막대 7종을 최초 1회 채웠는지 여부.
     #[serde(default)]
     pub kr_defaults_applied: bool,
+    /// 한국어판 기본 도구를 몇 번째 묶음까지 넣었는지(새로 추가된 기본 도구는 한 번만 넣고, 본인이 뺀 건 다시 넣지 않는다).
+    #[serde(default)]
+    pub kr_defaults_rev: u32,
     /// The tool each slot showed last.
     #[serde(skip)]
     last_used: LastUsed<String>,
@@ -72,6 +75,9 @@ const KR_DEFAULT_TOOLS: &[&str] = &[
     "print.dialog",
 ];
 
+/// 한국어판 kr11에서 기본 도구 막대에 더한 도구: 파일 비교, 텍스트 인식.
+const KR_ADDED_REV2: &[&str] = &["doc.compare", "ocr.recognize"];
+
 fn kr_default_tools() -> Vec<String> {
     KR_DEFAULT_TOOLS.iter().map(|s| (*s).to_owned()).collect()
 }
@@ -86,6 +92,15 @@ impl Hotbar {
         if !self.kr_defaults_applied && self.tools.is_empty() {
             self.tools = kr_default_tools();
             self.kr_defaults_applied = true;
+        }
+        // kr11: 이미 도구 막대를 쓰던 사람에게도 파일 비교·텍스트 인식을 한 번만 더한다.
+        if self.kr_defaults_rev < 2 {
+            for id in KR_ADDED_REV2 {
+                if !self.tools.iter().any(|t| t == id) {
+                    self.tools.push((*id).to_owned());
+                }
+            }
+            self.kr_defaults_rev = 2;
         }
     }
 

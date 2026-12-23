@@ -565,7 +565,10 @@ impl Recognizer for TesseractCli {
             f.write_all(&png).map_err(|e| OcrError::Process(format!("writing the image failed: {e}")))?;
         }
         // Fixed argv, no shell: tesseract <png> stdout -l <lang> tsv.
-        let (tsv, stderr) = self.run_capture(&[&png_path.to_string_lossy(), "stdout", "-l", &lang, "tsv"], self.timeout, self.max_output)?;
+        // 한국어판: 쪽 나누기 4번(한 단, 줄마다 글자 크기가 달라도 됨). 기본(3번)은 성적서·사업자등록증처럼
+        // 여백이 많은 서류를 여러 단으로 잘못 나눠 한글을 거의 못 읽었다(가짜 서류 시험에서 확인).
+        let (tsv, stderr) =
+            self.run_capture(&[&png_path.to_string_lossy(), "stdout", "-l", &lang, "--psm", "4", "tsv"], self.timeout, self.max_output)?;
         let unloaded = unloaded_packs(&lang, &stderr);
         if !unloaded.is_empty() {
             return Err(OcrError::Recognize(format!(

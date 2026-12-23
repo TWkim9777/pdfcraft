@@ -26,6 +26,8 @@ pub struct Layout {
     pub update_check_at_start: Option<bool>,
     /// 한국어판: PDF를 열 때마다 새 창(새 프로그램)으로 열지.
     pub open_files_in_new_window: Option<bool>,
+    /// 한국어판: 찾을 때 스캔 페이지의 글자를 저절로 읽을지.
+    pub find_ocr_auto: Option<bool>,
     pub last_update_prompt_day: Option<(i64, u32, u32)>,
     pub show_secured_notice: Option<bool>,
     pub show_signature_badges: Option<bool>,
@@ -231,6 +233,8 @@ impl Recent {
 #[serde(default)]
 pub struct Hotbar {
     pub tools: Option<Vec<String>>,
+    /// 한국어판: 기본 도구를 몇 번째 묶음까지 넣었는지.
+    pub kr_rev: Option<u32>,
 }
 
 impl Hotbar {
@@ -636,6 +640,7 @@ pub fn import_json(text: &str) -> (PdfCraftSettings, Vec<SectionError>) {
             reload_changed_files: r.bool("reload_changed_files"),
             update_check_at_start: r.bool("update_check_at_start"),
             open_files_in_new_window: None,
+            find_ocr_auto: None,
             last_update_prompt_day: None, // Older releases did not record when the prompt appeared.
             show_secured_notice: r.bool("show_secured_notice"),
             show_signature_badges: r.bool("show_signature_badges"),
@@ -755,7 +760,7 @@ pub fn import_json(text: &str) -> (PdfCraftSettings, Vec<SectionError>) {
         Some(legacy) if legacy.is_object() => Some(crate::hotbar::migrate_legacy(legacy).0),
         _ => None,
     };
-    let hotbar = Hotbar { tools: hotbar_tools };
+    let hotbar = Hotbar { tools: hotbar_tools, kr_rev: None };
 
     let dock = {
         let mut r = Reader::new(&root, Dock::KEY, &mut errors);

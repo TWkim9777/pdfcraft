@@ -154,6 +154,23 @@ pub type PageMarks = Vec<(usize, Vec<[f64; 8]>)>;
 /// last pass left for readers between frames, and the [`PageSession`] the page body works on.
 ///
 /// The three are separate fields so the page view can hold `&mut view` while the page body holds `&mut session`.
+/// 한국어판: 찾기에서 스캔 페이지 글자를 읽은 상태(문서 하나의 보기마다).
+#[derive(Default)]
+pub(crate) struct FindOcr {
+    /// 읽은 페이지의 글자층(원래 글자 + 그림 속 글자). 문서 내용이 바뀌면 버린다.
+    pub(crate) texts: std::collections::HashMap<usize, Arc<pdfcraft_render::PageText>>,
+    /// 이미 살펴봤거나 읽은 페이지(다시 읽지 않는다).
+    pub(crate) tried: std::collections::HashSet<usize>,
+    /// 위 두 가지가 맞는 문서 내용 세대.
+    pub(crate) generation: u64,
+    /// 사용자가 취소한 문서: 저절로 다시 시작하지 않는다.
+    pub(crate) cancelled: bool,
+    /// 읽는 중이면 (끝난 페이지, 전체 페이지).
+    pub(crate) progress: Option<(usize, usize)>,
+    /// 찾기 창에서 취소를 눌렀다.
+    pub(crate) cancel_clicked: bool,
+}
+
 pub struct DocView {
     /// Where the tab shows (split view's panes) and the key that tells two
     /// views of one document apart (`crate::panes`).
@@ -240,6 +257,8 @@ pub struct DocView {
     page_sizes: Vec<(f32, f32)>,
     /// Pages that Edit already tried to turn into editable text (once each, so Undo sticks).
     pub(crate) auto_ocr_tried: std::collections::HashSet<usize>,
+    /// 한국어판: 찾기 때문에 읽은 스캔 페이지의 글자(찾기·선택용, 문서에는 넣지 않는다).
+    pub(crate) find_ocr: FindOcr,
     /// Pages Edit looked at and found not to be a scan, with the document's edit generation then:
     /// they are looked at again only after the document changes (an image added, say).
     pub(crate) auto_ocr_skipped: std::collections::HashMap<usize, u64>,
@@ -685,6 +704,7 @@ impl DocView {
             page_count: info.pages.len(),
             page_sizes: info.pages.iter().map(|p| (p.width, p.height)).collect(),
             auto_ocr_tried: Default::default(),
+            find_ocr: FindOcr::default(),
             auto_ocr_skipped: Default::default(),
             auto_ocr_awaiting_models: Default::default(),
             selected: Selection::new(Vec::new(), None, None),

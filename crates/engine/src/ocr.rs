@@ -202,12 +202,13 @@ impl Default for OcrSettings {
     fn default() -> Self {
         OcrSettings {
             dpi: 300.0,
-            language: "en".into(),
+            // 한국어판: 함께 넣은 tesseract로 한글+영어를 읽는다.
+            language: "ko+en".into(),
             skip_text_pages: true,
             native_text_only: false,
             skip_text_files: false,
             force_ocr: false,
-            engine: EngineChoice::default(),
+            engine: EngineChoice::Tesseract,
             strategy: MergeStrategy::default(),
             auto_rotate: false,
             deskew: false,
@@ -556,6 +557,14 @@ pub fn recognizers_within(
     roots: Option<&[std::path::PathBuf]>,
     allowed: &dyn Fn(&std::path::Path) -> bool,
 ) -> Result<Recognizers, String> {
+    // 한국어판: 내장 엔진 모델이 없는 설치본에서 '내장'을 고른 설정은 tesseract로 읽는다.
+    let normalized;
+    let settings = if settings.model.is_none() && settings.engine == EngineChoice::Ocrs && !models_installed_cached() {
+        normalized = OcrSettings { engine: EngineChoice::Tesseract, ..settings.clone() };
+        &normalized
+    } else {
+        settings
+    };
     let Some(name) = settings.model.as_deref() else {
         engines::check_language_set(settings, None)?;
         return built_in_recognizers(settings);
@@ -590,16 +599,25 @@ fn built_in_recognizers(settings: &OcrSettings) -> Result<Recognizers, String> {
     // names its engines never starts it: only Tesseract and Automatic read anything from it,
     // so an ocrs-only job pays no process and no wait.
     let configured = configured_tesseract(settings);
-    let tesseract =
-        if matches!(settings.engine, EngineChoice::Tesseract | EngineChoice::Auto) { tesseract_engine(configured.as_deref()) } else { None };
-    let mut slot = ENGINES.lock().unwrap_or_else(|e| e.into_inner());
-    let cache = slot.get_or_insert_with(|| EngineCache { ocrs: None });
-    if cache.ocrs.is_none() {
-        // Cheap to re-attempt while the models are missing; expensive work is cached forever.
-        cache.ocrs = pdfcraft_ocr::OcrsRecognizer::find().ok().map(|r| Arc::new(r) as Arc<dyn Recognizer>);
-    }
-    let ocrs = cache.ocrs.clone();
+    let ocrs = {
+        let mut slot = ENGINES.lock().unwrap_or_else(|e| e.into_inner());
+        let cache = slot.get_or_insert_with(|| EngineCache { ocrs: None });
+        if cache.ocrs.is_none() {
+            // Cheap to re-attempt while the models are missing; expensive work is cached forever.
+            cache.ocrs = pdfcraft_ocr::OcrsRecognizer::find().ok().map(|r| Arc::new(r) as Arc<dyn Recognizer>);
+        }
+        cache.ocrs.clone()
+    };
+    // 한국어판: 내장 엔진(영어 전용) 모델이 없으면 함께 넣은 tesseract로 읽는다. 예전 설정에
+    // '내장'이 저장돼 있어도 인식이 멈추지 않게.
+    let ocrs_fallback = settings.engine == EngineChoice::Ocrs && ocrs.is_none();
+    let tesseract = if ocrs_fallback || matches!(settings.engine, EngineChoice::Tesseract | EngineChoice::Auto) {
+        tesseract_engine(configured.as_deref())
+    } else {
+        None
+    };
     match settings.engine {
+        EngineChoice::Ocrs if ocrs_fallback => Ok(Recognizers { primary: tesseract.ok_or_else(models_missing)?, secondary: None }),
         EngineChoice::Ocrs => Ok(Recognizers { primary: ocrs.ok_or_else(models_missing)?, secondary: None }),
         EngineChoice::Tesseract => Ok(Recognizers { primary: tesseract.ok_or_else(tesseract_unavailable)?, secondary: None }),
         EngineChoice::Auto => match (ocrs, tesseract) {
@@ -613,7 +631,7 @@ fn built_in_recognizers(settings: &OcrSettings) -> Result<Recognizers, String> {
 /// Why Tesseract cannot run, named for the user.
 #[cfg(not(target_arch = "wasm32"))]
 fn tesseract_unavailable() -> String {
-    "the tesseract program was not found (install it, or add it to the PATH)".into()
+    "글자 인식 프로그램(tesseract)을 찾지 못했어요. PdfCraft 한국어판을 다시 설치해 주세요.".into()
 }
 
 /// Why Tesseract cannot run, named for the user (the web build has no processes).
@@ -673,7 +691,7 @@ pub fn engine_unavailable_reason(engine: EngineChoice) -> Option<String> {
 /// Why Tesseract cannot be chosen yet: its probe is still running in the background.
 #[cfg(not(target_arch = "wasm32"))]
 fn tesseract_checking() -> String {
-    "still checking whether the tesseract program can run; try again in a moment".into()
+    "글자 인식 프로그램을 확인하는 중이에요. 잠시 뒤 다시 해 주세요.".into()
 }
 
 /// What a started job expects of the document when its result is applied: the same open
@@ -2521,4 +2539,25 @@ mod tests {
         let errors = row[want.len()];
         assert!(errors * 100 <= want.len(), "{errors} word errors in {} words:\n{read}", want.len());
     }
+}
+
+/// 한국어판: 찾기 전용 글자 인식 결과. `found`를 문서의 복사본에만 넣고, 그 페이지들의 글자층을
+/// 다시 읽어 돌려준다. 원본 문서는 건드리지 않으니 저장할 것도 생기지 않고, 위치는 실제로
+/// 넣었을 때와 같다(이미 있던 글자도 함께 들어 있다).
+pub fn search_texts_for(bytes: Arc<Vec<u8>>, password: Option<&str>, found: &[OcrPage]) -> Result<Vec<(usize, pdfcraft_render::PageText)>, String> {
+    let mut scratch = Session::new();
+    let id = scratch.open("search-copy.pdf", None, bytes, password).map_err(|e| e.to_string())?;
+    let guard = scratch.ocr_guard(id).ok_or("the copy could not be read")?;
+    scratch.apply_ocr_checked(id, found, &guard)?;
+    let doc = scratch.get(id).ok_or("the copy could not be read")?;
+    let config = pdfcraft_render::RenderConfig { password: password.map(Arc::from), ..Default::default() };
+    let mut renderer = pdfcraft_render::PageRenderer::new(doc.bytes.clone(), config);
+    let mut out = Vec::new();
+    for page in found.iter().filter(|p| p.skipped.is_none() && !p.words.is_empty()).map(|p| p.page) {
+        let request = pdfcraft_render::RenderRequest { page, kind: pdfcraft_render::RequestKind::Text, scale: 1.0, ..Default::default() };
+        if let Some(text) = renderer.render(request).text {
+            out.push((page, (*text).clone()));
+        }
+    }
+    Ok(out)
 }

@@ -588,3 +588,6 @@ scroll speed	Fast	빠르게
 	Open each PDF in its own window	PDF를 열 때마다 새 창으로 열기
 	This PDF is a scan with no text, so nothing can be found. Recognize its text? It is read on this computer only, and the file itself doesn't change until you save.	이 PDF는 글자가 없는 스캔본이라 찾을 수 없어요. 글자를 인식할까요? 이 PC 안에서만 읽고, 저장하기 전까지 파일은 바뀌지 않아요.
 	Recognize text to search?	글자를 인식해서 찾을까요?
+	Korean + English	한국어 + 영어
+	Reading text in pictures… {d}/{t}	그림 속 글자 읽는 중… {d}/{t}
+	Read text in scanned pages when searching	찾을 때 스캔 페이지 글자 자동 인식

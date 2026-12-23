@@ -237,6 +237,7 @@ struct PrefsDraft {
     restore_last_view: bool,
     reload_changed_files: bool,
     open_files_in_new_window: bool,
+    find_ocr_auto: bool,
     update_check_at_start: bool,
     show_secured_notice: bool,
     show_signature_badges: bool,
@@ -281,6 +282,7 @@ impl PrefsDraft {
             restore_last_view: app.restore_last_view,
             reload_changed_files: app.reload_changed_files,
             open_files_in_new_window: app.open_files_in_new_window,
+            find_ocr_auto: app.find_ocr_auto,
             update_check_at_start: app.update_check_at_start,
             show_secured_notice: app.show_secured_notice,
             show_signature_badges: app.show_signature_badges,
@@ -329,6 +331,7 @@ impl PrefsDraft {
             restore_last_view: true,
             reload_changed_files: true,
             open_files_in_new_window: false,
+            find_ocr_auto: true,
             update_check_at_start: false,
             show_secured_notice: true,
             show_signature_badges: true,
@@ -680,6 +683,7 @@ impl PreferencesModel for Prefs<'_> {
             ("general.restore_view", PrefValue::Bool(v)) => d.restore_last_view = v,
             ("general.reload", PrefValue::Bool(v)) => d.reload_changed_files = v,
             ("general.new_window", PrefValue::Bool(v)) => d.open_files_in_new_window = v,
+            ("general.find_ocr", PrefValue::Bool(v)) => d.find_ocr_auto = v,
             ("general.updates", PrefValue::Bool(v)) => d.update_check_at_start = v,
             ("general.secured_notice", PrefValue::Bool(v)) => d.show_secured_notice = v,
             ("general.signature_badges", PrefValue::Bool(v)) => d.show_signature_badges = v,
@@ -822,6 +826,7 @@ impl PreferencesModel for Prefs<'_> {
                 d.restore_last_view = fresh.restore_last_view;
                 d.reload_changed_files = fresh.reload_changed_files;
                 d.open_files_in_new_window = fresh.open_files_in_new_window;
+                d.find_ocr_auto = fresh.find_ocr_auto;
                 d.update_check_at_start = fresh.update_check_at_start;
                 d.show_secured_notice = fresh.show_secured_notice;
                 d.show_signature_badges = fresh.show_signature_badges;
@@ -927,6 +932,7 @@ impl PreferencesDraft for Prefs<'_> {
         self.app.restore_last_view = d.restore_last_view;
         self.app.reload_changed_files = d.reload_changed_files;
         self.app.open_files_in_new_window = d.open_files_in_new_window;
+        self.app.find_ocr_auto = d.find_ocr_auto;
         self.app.update_check_at_start = d.update_check_at_start;
         self.app.show_secured_notice = d.show_secured_notice;
         self.app.show_signature_badges = d.show_signature_badges;
@@ -1027,6 +1033,7 @@ impl Prefs<'_> {
             ));
             rows.push(RowSpec::new("general.reload", tl!("Reload documents when their files change on disk"), RowKind::Bool(d.reload_changed_files)));
             rows.push(RowSpec::new("general.new_window", tl!("Open each PDF in its own window"), RowKind::Bool(d.open_files_in_new_window)));
+            rows.push(RowSpec::new("general.find_ocr", tl!("Read text in scanned pages when searching"), RowKind::Bool(d.find_ocr_auto)));
             rows.push(RowSpec::new("general.updates", tl!("Check for updates when PdfCraft starts"), RowKind::Bool(d.update_check_at_start)).visible(false));
         }
         rows.push(RowSpec::new("general.secured_notice", tl!("Show a notice when a document is secured"), RowKind::Bool(d.show_secured_notice)));

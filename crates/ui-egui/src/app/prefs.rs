@@ -147,6 +147,7 @@ impl PdfCraftApp {
             system_title_bar: Some(self.title_bar_choice == TitleBarPref::System),
             reload_changed_files: Some(self.reload_changed_files),
             open_files_in_new_window: Some(self.open_files_in_new_window),
+            find_ocr_auto: Some(self.find_ocr_auto),
             update_check_at_start: Some(self.update_check_at_start),
             last_update_prompt_day: self.last_update_prompt_day,
             show_secured_notice: Some(self.show_secured_notice),
@@ -268,7 +269,7 @@ impl PdfCraftApp {
             recent_view: name_of(&self.recent_view),
             recent_sort: name_of(&self.recent_sort),
         };
-        let hotbar = settings::Hotbar { tools: Some(self.hotbar.tools.clone()) };
+        let hotbar = settings::Hotbar { tools: Some(self.hotbar.tools.clone()), kr_rev: Some(self.hotbar.kr_defaults_rev) };
         // Kept only while the preference is on.
         let session = settings::Session { last_session: self.reopen_last_session.then(|| json_text(&self.session_to_save())).flatten() };
         PdfCraftSettings { layout, print, behavior, view, comment, signature, dock, recent, hotbar, session }
@@ -300,6 +301,9 @@ impl PdfCraftApp {
             if !tools.is_empty() {
                 self.hotbar.kr_defaults_applied = true;
             }
+        }
+        if let Some(rev) = s.kr_rev {
+            self.hotbar.kr_defaults_rev = rev;
         }
     }
 
@@ -370,6 +374,9 @@ impl PdfCraftApp {
         }
         if let Some(on) = s.open_files_in_new_window {
             self.open_files_in_new_window = on;
+        }
+        if let Some(on) = s.find_ocr_auto {
+            self.find_ocr_auto = on;
         }
         self.last_update_prompt_day = s.last_update_prompt_day;
         if let Some(_on) = s.update_check_at_start {

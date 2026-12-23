@@ -12,12 +12,21 @@ use craft::ui::display::Text;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 use craft::ui::runtime::env::Label;
 use pdfcraft_engine::DocId;
-use pdfcraft_engine::ocr::{EngineChoice, LANGUAGES, MergeStrategy, OcrGuard, OcrPage, OcrSettings, OutputMode};
+use pdfcraft_engine::ocr::{EngineChoice, MergeStrategy, OcrGuard, OcrPage, OcrSettings, OutputMode};
 
 use super::job_count::JobCount;
 // PLAN: assumed `crate::notices::{set_progress, end_progress, ProgressKey, ProgressNotice}` from pdf-chrome-w19 (free functions taking the app).
 use crate::PdfCraftApp;
 use crate::notices::{self, ProgressKey, ProgressNotice};
+
+/// 한국어판: 글자 인식 언어 목록. 함께 넣은 tesseract가 한글·영어를 읽는다.
+pub(crate) const LANGUAGES: &[(&str, &str)] = &[("ko+en", "Korean + English"), ("ko", "Korean"), ("en", "English")];
+
+/// 한국어판 설정 표시: 이 값이 없는 예전 설정은 엔진·언어를 새 기본(tesseract, 한글+영어)으로 맞춘다.
+const KR_OCR_PREF: u64 = 1;
+
+/// 한국어판: 찾기에서 한 번에 읽는 페이지 수(보고 있는 페이지부터).
+const FIND_OCR_PAGES_PER_RUN: usize = 3;
 
 /// Which pages to read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,10 +120,11 @@ impl OcrDraft {
     /// Restore from the preferences JSON (`ocr` object); unknown or malformed values keep the
     /// defaults, like every other restored setting.
     pub fn apply_pref(&mut self, v: &serde_json::Value) {
-        if let Some(l) = v["language"].as_str().filter(|l| LANGUAGES.iter().any(|x| x.0 == *l)) {
+        let kr = v["kr_ocr"].as_u64().is_some_and(|n| n >= KR_OCR_PREF);
+        if let Some(l) = v["language"].as_str().filter(|l| kr && LANGUAGES.iter().any(|x| x.0 == *l)) {
             self.language = l.to_string();
         }
-        if let Some(e) = v["engine"].as_str() {
+        if let Some(e) = v["engine"].as_str().filter(|_| kr) {
             self.engine = EngineChoice::parse(e);
         }
         if let Some(s) = v["strategy"].as_str() {
@@ -149,6 +159,7 @@ impl OcrDraft {
     /// The preferences JSON for `persist`.
     pub fn to_pref(&self) -> serde_json::Value {
         serde_json::json!({
+            "kr_ocr": KR_OCR_PREF,
             "language": self.language,
             "engine": self.engine.name(),
             "strategy": strategy_id(self.strategy),
@@ -589,75 +600,146 @@ impl PdfCraftApp {
         self.start_ocr_pages(ctx, scan.doc, &[scan.page], settings, true);
     }
 
-    /// 한국어판: 찾기(Ctrl+F)를 했는데 문서가 글자 없는 스캔본이라 하나도 안 찾아지면 '글자 인식할까요?'를
-    /// 한 번 묻는다. 모든 페이지의 글자를 다 읽은 뒤에만, 찾는 말이 있고 결과가 0개일 때, 지금 페이지가
-    /// 그림으로 덮여 있고 어느 페이지에도 글자가 없을 때만 묻는다. 같은 실행 중 문서마다 한 번만.
-    pub(crate) fn offer_ocr_for_find(&mut self) {
-        if self.prompts.find_ocr.is_some() || self.modal_open() || self.ocr_run.is_some() || self.ocr_batch_running() {
+    /// 한국어판: 찾기(Ctrl+F)에 찾는 말이 있으면, 그림이 페이지를 덮었는데 그 위에 글자가 거의 없는
+    /// 페이지만 골라 보고 있는 페이지부터 몇 장씩 읽는다. 묻지 않고, 파일을 열 때는 하지 않는다.
+    /// 읽은 글자는 문서에 넣지 않고 찾기·선택용 글자층으로만 쓴다(저장할 것이 생기지 않는다).
+    /// 한 번 본 페이지는 다시 읽지 않고, 찾기 창에서 취소하면 그 문서는 다시 저절로 시작하지 않는다.
+    pub(crate) fn find_ocr_step(&mut self, ctx: &egui::Context) {
+        if let Some(doc) = self.find_after_ocr {
+            let count = self.ocr_run.as_ref().filter(|r| r.doc == doc).map(|r| r.count.clone());
+            let Some(count) = count else {
+                self.find_after_ocr = None;
+                for v in self.views.iter_mut().filter(|v| v.id == doc) {
+                    v.find_ocr.progress = None;
+                }
+                return;
+            };
+            let mut cancel = false;
+            for v in self.views.iter_mut().filter(|v| v.id == doc) {
+                v.find_ocr.progress = Some(count.read());
+                cancel |= std::mem::take(&mut v.find_ocr.cancel_clicked);
+            }
+            if cancel {
+                count.cancel();
+                for v in self.views.iter_mut().filter(|v| v.id == doc) {
+                    v.find_ocr.cancelled = true;
+                }
+            }
+            return;
+        }
+        if !self.find_ocr_auto || self.modal_open() || self.ocr_run.is_some() || self.ocr_batch_running() {
             return;
         }
         let Some((vi, doc)) = self.active_ids() else { return };
-        if self.find_ocr_asked.contains(&doc) {
-            return;
-        }
-        let view = &self.views[vi];
-        let Some(find) = view.find.as_ref() else { return };
-        if find.case_query.trim().is_empty() || !find.matches.matches().is_empty() {
-            return;
-        }
         let Some(document) = self.session.get(doc) else { return };
-        if document.read_only_reason.is_some() || !document.allows_modification() {
+        let generation = document.content_generation();
+        let view = &mut self.views[vi];
+        if view.find_ocr.generation != generation {
+            view.find_ocr.texts.clear();
+            view.find_ocr.tried.clear();
+            view.find_ocr.generation = generation;
+        }
+        if view.find_ocr.cancelled || document.read_only_reason.is_some() {
+            return;
+        }
+        let Some(find) = view.find.as_ref() else { return };
+        if find.case_query.trim().is_empty() {
             return;
         }
         let pages = document.info.pages.len();
-        let texts = &view.session.texts;
-        if pages == 0 || texts.len() < pages {
+        let current = view.current().min(pages.saturating_sub(1));
+        let mut chosen = Vec::new();
+        for page in (current..pages).chain(0..current) {
+            if chosen.len() >= FIND_OCR_PAGES_PER_RUN {
+                break;
+            }
+            if view.find_ocr.tried.contains(&page) {
+                continue;
+            }
+            // 페이지 글자가 아직 안 읽혔으면 다음에 다시 본다.
+            let Some(text) = view.session.texts.get(&page) else { continue };
+            view.find_ocr.tried.insert(page);
+            let picture = document
+                .page_images(page)
+                .iter()
+                .map(|i| {
+                    let [x0, y0, x1, y1] = i.visible_rect.unwrap_or(i.rect);
+                    ((x1 - x0) * (y1 - y0)).abs()
+                })
+                .fold(0.0f64, f64::max);
+            let Some(info) = document.info.pages.get(page) else { continue };
+            let page_area = f64::from(info.width) * f64::from(info.height);
+            if page_area <= 0.0 || picture < 0.5 * page_area {
+                continue;
+            }
+            // 그림 위 글자가 거의 없을 때만(이미 글자 인식이 된 스캔본은 건너뛴다).
+            let text_area: f64 = text
+                .glyphs
+                .iter()
+                .filter(|g| !g.text.trim().is_empty())
+                .map(|g| f64::from((g.rect[2] - g.rect[0]).abs() * (g.rect[3] - g.rect[1]).abs()))
+                .sum();
+            if text_area < 0.05 * picture {
+                chosen.push(page);
+            }
+        }
+        if chosen.is_empty() {
             return;
         }
-        if texts.values().any(|t| t.glyphs.iter().any(|g| !g.text.trim().is_empty())) {
-            return;
-        }
-        let page = view.current();
-        let Some(info) = document.info.pages.get(page) else { return };
-        let page_area = f64::from(info.width) * f64::from(info.height);
-        let covered = document.page_images(page).iter().any(|i| {
-            let [x0, y0, x1, y1] = i.visible_rect.unwrap_or(i.rect);
-            page_area > 0.0 && ((x1 - x0) * (y1 - y0)).abs() >= 0.5 * page_area
-        });
-        if !covered {
-            return;
-        }
-        self.find_ocr_asked.insert(doc);
-        let prompt = craft::ui::dialog::StandardPrompt::custom(tl!(
-            "This PDF is a scan with no text, so nothing can be found. Recognize its text? It is read on this computer only, and the file itself doesn't change until you save."
-        ))
-        .title(tl!("Recognize text to search?"))
-        .button(craft::ui::dialog::PromptChoice::Proceed, tl!("Recognize text"))
-        .button(craft::ui::dialog::PromptChoice::Cancel, tl!("Not now"))
-        .default_choice(craft::ui::dialog::PromptChoice::Proceed)
-        .instance("find-ocr");
-        let dialog = self.dialogs.open(prompt);
-        self.prompts.find_ocr = Some((dialog, doc));
-    }
-
-    /// 한국어판: 찾기에서 '글자 인식'을 고르면 모든 페이지를 한글+영어로 읽는다. 끝나면 찾기를 다시 돌린다.
-    pub(crate) fn start_find_ocr(&mut self, ctx: &egui::Context, doc: DocId) {
-        if let Some(why) = self.ocr_start_refusal(doc) {
-            self.notify(why);
+        let engine = EngineChoice::Tesseract;
+        if let Some(why) = pdfcraft_engine::ocr::engine_unavailable_reason(engine) {
+            if pdfcraft_engine::ocr::engine_probe_running() {
+                // 확인이 끝나면 다시 고른다.
+                for page in &chosen {
+                    view.find_ocr.tried.remove(page);
+                }
+                ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            } else {
+                view.find_ocr.cancelled = true;
+                self.notify(why);
+            }
             return;
         }
         let mut settings = self.ocr_draft.settings();
-        if pdfcraft_engine::ocr::engine_unavailable_reason(EngineChoice::Tesseract).is_none() {
-            settings.engine = EngineChoice::Tesseract;
-            settings.language = "ko+en".into();
-        } else if let Some(why) = pdfcraft_engine::ocr::engine_unavailable_reason(settings.engine) {
-            self.notify(why);
-            return;
-        }
+        settings.engine = engine;
+        settings.language = "ko+en".into();
         settings.output_mode = OutputMode::Searchable;
-        settings.skip_text_pages = true;
+        settings.skip_text_pages = false;
+        settings.native_text_only = false;
         self.find_after_ocr = Some(doc);
-        self.start_ocr_pages(ctx, doc, &[], settings, false);
+        self.start_ocr_pages(ctx, doc, &chosen, settings, false);
+    }
+
+    /// 한국어판: 찾기에서 읽은 결과를 찾기용 글자층으로 붙이고 찾기를 다시 돌린다. 문서는 그대로다.
+    fn land_find_ocr(&mut self, doc: DocId, result: Result<Vec<OcrPage>, String>) {
+        self.find_after_ocr = None;
+        for v in self.views.iter_mut().filter(|v| v.id == doc) {
+            v.find_ocr.progress = None;
+        }
+        let found = match result {
+            Ok(found) => found,
+            Err(e) => {
+                for v in self.views.iter_mut().filter(|v| v.id == doc) {
+                    v.find_ocr.cancelled = true;
+                }
+                self.notify_error(e);
+                return;
+            }
+        };
+        let Some(document) = self.session.get(doc) else { return };
+        match pdfcraft_engine::ocr::search_texts_for(document.bytes.clone(), document.password.as_deref(), &found) {
+            Ok(texts) => {
+                let texts: Vec<_> = texts.into_iter().map(|(page, text)| (page, Arc::new(text))).collect();
+                for v in self.views.iter_mut().filter(|v| v.id == doc) {
+                    for (page, text) in &texts {
+                        v.find_ocr.texts.insert(*page, text.clone());
+                        v.session.texts.insert(*page, text.clone());
+                    }
+                    v.rerun_find();
+                }
+            }
+            Err(e) => self.notify_error(e),
+        }
     }
 
     /// Edit found a scan but no engine can read it. The page is set aside until one can (rather
@@ -1068,8 +1150,9 @@ impl PdfCraftApp {
         let finished = self.ocr_run.as_mut().and_then(|r| r.web_result.take());
         #[cfg(not(target_arch = "wasm32"))]
         let finished = self.ocr_runs.try_recv().map(|f| f.result);
+        let finding = self.find_after_ocr == Some(doc);
         let Some(result) = finished else {
-            if !automatic && let Some((done, total)) = count.take_change() {
+            if !automatic && !finding && let Some((done, total)) = count.take_change() {
                 let label = crate::i18n::fmt(
                     tl!("Recognizing text… page {d} of {t}"),
                     &[("d", &(done + 1).min(total.max(1)).to_string()), ("t", &total.max(1).to_string())],
@@ -1078,10 +1161,22 @@ impl PdfCraftApp {
             }
             return;
         };
-        if !automatic {
+        if !automatic && !finding {
             notices::end_progress(self, ProgressKey::Ocr);
         }
         self.ocr_run = None;
+        if finding {
+            // 문서에 넣지 않으니, 그동안 문서가 바뀌었으면 결과를 버리고 다시 고른다.
+            if self.session.get(doc).is_some_and(|d| d.content_generation() != generation) {
+                self.find_after_ocr = None;
+                for v in self.views.iter_mut().filter(|v| v.id == doc) {
+                    v.find_ocr.progress = None;
+                }
+                return;
+            }
+            self.land_find_ocr(doc, result);
+            return;
+        }
         // A run the user asked for: after any edit, undo or reload the page numbers and positions no
         // longer match, so the words would land on the wrong pages (or bring back removed text). A
         // failure is shown as it is: there are no words to discard.
@@ -1151,13 +1246,6 @@ impl PdfCraftApp {
                     && let Some(view) = self.views.iter_mut().find(|v| v.id == doc)
                 {
                     view.document_changed(ctx, &info);
-                }
-                // 한국어판: 찾기에서 시작한 인식이면 찾던 말을 이어서 찾는다(글자는 다시 읽히는 대로 결과에 붙는다).
-                if self.find_after_ocr == Some(doc) {
-                    self.find_after_ocr = None;
-                    if let Some(view) = self.views.iter_mut().find(|v| v.id == doc) {
-                        view.rerun_find();
-                    }
                 }
                 // An automatic run that found nothing (a page that has text of its own) says nothing.
                 if automatic && words == 0 {
@@ -1291,6 +1379,44 @@ mod tests {
     use craft::host::{AppInfo, ManualJobs};
     use pdfcraft_engine::ocr::{Recognizer, Recognizers};
     use pdfcraft_engine::{Edit, Session};
+
+    /// 한국어판: 찾기에서 가짜 사업자등록증(그림 + 글자 한 줄)의 그림 속 글자를 묻지 않고 읽어 찾고,
+    /// 문서는 바꾸지 않는다. tesseract가 없는 곳에서는 건너뛴다.
+    #[test]
+    fn kr_find_reads_text_in_a_scan_without_changing_the_document() {
+        let Ok(pdf) = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packaging/windows/ocr-test-biz.pdf")) else { return };
+        if pdfcraft_engine::ocr::recognizers(&OcrSettings::default()).is_err() {
+            return;
+        }
+        let ctx = egui::Context::default();
+        let mut app = PdfCraftApp::for_unit_tests();
+        app.open_bytes(&ctx, "biz.pdf", None, pdf).unwrap();
+        let doc = app.views[0].id;
+        let bytes = app.session.get(doc).unwrap().bytes.clone();
+        let mut renderer = pdfcraft_render::PageRenderer::new(bytes.clone(), pdfcraft_render::RenderConfig::default());
+        let request = pdfcraft_render::RenderRequest { page: 0, kind: pdfcraft_render::RequestKind::Text, scale: 1.0, ..Default::default() };
+        let text = renderer.render(request).text.unwrap();
+        app.views[0].session.texts.insert(0, text);
+        app.views[0].open_find();
+        app.views[0].find.as_mut().unwrap().query = "홍길동".into();
+        app.views[0].rerun_find();
+        assert!(app.views[0].find.as_ref().unwrap().matches.matches().is_empty(), "그림 속 글자는 아직 못 찾음");
+        let started = std::time::Instant::now();
+        app.find_ocr_step(&ctx);
+        assert_eq!(app.find_after_ocr, Some(doc), "묻지 않고 바로 읽기 시작");
+        while app.find_after_ocr.is_some() && started.elapsed() < std::time::Duration::from_secs(120) {
+            app.poll_ocr(&ctx);
+            app.find_ocr_step(&ctx);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        println!("찾기용 인식 {:.1}초", started.elapsed().as_secs_f32());
+        assert_eq!(app.views[0].find.as_ref().unwrap().matches.matches().len(), 1, "인식 뒤 찾아짐");
+        let d = app.session.get(doc).unwrap();
+        assert!(!d.dirty && Arc::ptr_eq(&d.bytes, &bytes), "문서는 그대로");
+        // 같은 페이지는 다시 읽지 않는다.
+        app.find_ocr_step(&ctx);
+        assert!(app.find_after_ocr.is_none());
+    }
 
     /// A one-page PDF that is one picture covering the page.
     fn scan() -> Vec<u8> {

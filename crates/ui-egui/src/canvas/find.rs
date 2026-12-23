@@ -265,6 +265,8 @@ impl DocView {
 pub(super) fn find_bar(view: &mut DocView, pages: usize, area: Rect, editing: bool, ui: &mut egui::Ui) {
     let searched = view.session.texts.len() + view.session.text_failed.len();
     let key = view.pane.key;
+    let reading = view.find_ocr.progress;
+    let mut cancel_reading = false;
     let Some(find) = view.find.as_mut() else { return };
     // The Search panel shows this search.
     if find.in_panel {
@@ -285,10 +287,29 @@ pub(super) fn find_bar(view: &mut DocView, pages: usize, area: Rect, editing: bo
                 if editing {
                     find_bar = find_bar.replace(replacement, replacing);
                 }
-                find_bar.show(ui)
+                let out = find_bar.show(ui);
+                // 한국어판: 그림 속 글자를 읽는 동안 진행 상황과 취소를 작게 보여 준다.
+                if let Some((done, total)) = reading {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        let label = crate::i18n::fmt(
+                            tl!("Reading text in pictures… {d}/{t}"),
+                            &[("d", &(done + 1).min(total.max(1)).to_string()), ("t", &total.max(1).to_string())],
+                        );
+                        ui.label(egui::RichText::new(label).small());
+                        if ui.small_button(tl!("Cancel")).clicked() {
+                            cancel_reading = true;
+                        }
+                    });
+                }
+                out
             })
         })
         .inner;
+    if cancel_reading {
+        view.find_ocr.cancel_clicked = true;
+    }
+    let Some(find) = view.find.as_mut() else { return };
     find.bar_rect = Some(shown.response.rect);
     find.bar_pass = ui.ctx().cumulative_pass_nr();
     let Some(out) = shown.inner else { return };
