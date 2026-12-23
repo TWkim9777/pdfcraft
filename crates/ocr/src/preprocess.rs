@@ -27,12 +27,21 @@ pub struct PreprocessOptions {
     pub denoise: bool,
     /// Sauvola binarization (window 8, k 0.34).
     pub binarize: bool,
+    /// 한국어판: 표의 칸 선(가로·세로로 길게 이어진 선)을 지우고 읽는다. 칸 선에 붙은 글자를
+    /// 엉뚱하게 읽거나 한 줄을 통째로 놓치던 표(거래명세서·성적서)가 크게 나아진다.
+    pub remove_lines: bool,
 }
 
 impl PreprocessOptions {
     /// Whether any step is on (and so the raster is normalized to 300 dpi first).
     pub fn any(&self) -> bool {
         self.auto_rotate || self.deskew || self.denoise || self.binarize
+    }
+
+    /// 한국어판: 300 dpi로 키워야 하는 단계가 있는지. 키우면 한글 작은 글자가 오히려 뭉개져서
+    /// (가짜 표 스캔 시험) 기울기 펴기·선 지우기는 원래 해상도에서 한다.
+    fn needs_normalizing(&self) -> bool {
+        self.auto_rotate || self.denoise || self.binarize
     }
 }
 
@@ -59,7 +68,7 @@ pub fn preprocess(image: OcrImage, source_dpi: f32, options: &PreprocessOptions)
     // they see letter-sized strokes. With every step off nothing is resampled. A broken dpi
     // (zero, negative, NaN) is left alone.
     let mut dpi = if source_dpi.is_finite() && source_dpi >= 1.0 { source_dpi } else { 300.0 };
-    if options.any() && dpi < 300.0 {
+    if options.needs_normalizing() && dpi < 300.0 {
         let scale = f64::from(300.0 / dpi);
         current = resize_bilinear(&current, scale)?;
         inverse = compose(&inverse, &InverseTransform::scale(1.0 / scale));
@@ -91,6 +100,10 @@ pub fn preprocess(image: OcrImage, source_dpi: f32, options: &PreprocessOptions)
     // dark and paper stays light.
     if options.binarize {
         current = sauvola(&current);
+    }
+    // 한국어판: (f) 표 칸 선 지우기. 픽셀만 바꾸고 크기·위치는 그대로다.
+    if options.remove_lines {
+        current = remove_long_lines(&current);
     }
     Ok(Preprocessed { image: current, inverse_transform: inverse, dpi })
 }
@@ -439,6 +452,57 @@ fn deskew_rotate(image: &OcrImage, angle_deg: f64) -> (OcrImage, InverseTransfor
 
 /// 3×3 median filter on each colour channel, edges clamped (border pixels replicate);
 /// dimensions and alpha are unchanged.
+/// 한국어판: 어두운 픽셀이 가로로 폭의 6% 이상, 세로로 높이의 4% 이상 끊김 없이 이어지면 선으로
+/// 보고 흰색으로 지운다. 글자 획은 그만큼 길지 않아 남는다.
+fn remove_long_lines(image: &OcrImage) -> OcrImage {
+    let (w, h) = (image.width as usize, image.height as usize);
+    if w < 64 || h < 64 {
+        return image.clone();
+    }
+    let dark: Vec<bool> = image
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| (u32::from(p[0]) * 299 + u32::from(p[1]) * 587 + u32::from(p[2]) * 114) / 1000 < 128)
+        .collect();
+    let mut erase = vec![false; w * h];
+    // 한 줄(가로 또는 세로)에서 길이 `min` 이상인 어두운 구간을 지울 곳으로 표시한다.
+    let mut mark = |len: usize, min: usize, at: &dyn Fn(usize) -> usize, erase: &mut Vec<bool>| {
+        let mut i = 0;
+        while i < len {
+            if dark[at(i)] {
+                let start = i;
+                while i < len && dark[at(i)] {
+                    i += 1;
+                }
+                if i - start >= min {
+                    for k in start..i {
+                        erase[at(k)] = true;
+                    }
+                }
+            } else {
+                i += 1;
+            }
+        }
+    };
+    let across = (w * 6 / 100).max(20);
+    for y in 0..h {
+        mark(w, across, &|x| y * w + x, &mut erase);
+    }
+    let down = (h * 4 / 100).max(20);
+    for x in 0..w {
+        mark(h, down, &|y| y * w + x, &mut erase);
+    }
+    let mut out = image.clone();
+    for (px, gone) in out.rgba.as_chunks_mut::<4>().0.iter_mut().zip(&erase) {
+        if *gone {
+            *px = [255, 255, 255, 255];
+        }
+    }
+    out
+}
+
 fn median3(image: &OcrImage) -> OcrImage {
     let (w, h) = (image.width as usize, image.height as usize);
     let mut out = image.rgba.clone();
@@ -749,7 +813,7 @@ mod tests {
     #[test]
     fn blank_pages_are_a_noop() {
         let src = white(200, 200);
-        let p = preprocess(src, 300.0, &PreprocessOptions { auto_rotate: true, deskew: true, denoise: true, binarize: true }).unwrap();
+        let p = preprocess(src, 300.0, &PreprocessOptions { auto_rotate: true, deskew: true, denoise: true, binarize: true, remove_lines: false }).unwrap();
         assert_eq!(p.inverse_transform, InverseTransform::identity());
     }
 

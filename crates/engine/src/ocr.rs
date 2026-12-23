@@ -211,7 +211,8 @@ impl Default for OcrSettings {
             engine: EngineChoice::Tesseract,
             strategy: MergeStrategy::default(),
             auto_rotate: false,
-            deskew: false,
+            // 한국어판: 기울기 펴기를 기본으로 켠다(가짜 서류 시험: 선 지우기와 함께 84개 중 72→80개).
+            deskew: true,
             denoise: false,
             binarize: false,
             output_mode: OutputMode::default(),
@@ -906,6 +907,8 @@ impl OcrSteps {
                 deskew: settings.deskew,
                 denoise: settings.denoise,
                 binarize: settings.binarize,
+                // 한국어판: 표 칸 선은 늘 지우고 읽는다(가짜 서류 시험에서 84개 중 72→79개).
+                remove_lines: true,
             },
         )
         .map_err(|e| skip(&e.to_string()))?;

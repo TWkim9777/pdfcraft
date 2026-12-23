@@ -23,7 +23,7 @@ use crate::notices::{self, ProgressKey, ProgressNotice};
 pub(crate) const LANGUAGES: &[(&str, &str)] = &[("ko+en", "Korean + English"), ("ko", "Korean"), ("en", "English")];
 
 /// 한국어판 설정 표시: 이 값이 없는 예전 설정은 엔진·언어를 새 기본(tesseract, 한글+영어)으로 맞춘다.
-const KR_OCR_PREF: u64 = 1;
+const KR_OCR_PREF: u64 = 2;
 
 /// 한국어판: 찾기에서 한 번에 읽는 페이지 수(보고 있는 페이지부터).
 const FIND_OCR_PAGES_PER_RUN: usize = 3;
@@ -85,7 +85,8 @@ impl Default for OcrDraft {
             engine: EngineChoice::Tesseract,
             strategy: MergeStrategy::default(),
             auto_rotate: false,
-            deskew: false,
+            // 한국어판: 기울어진 스캔을 펴고 읽는다(기본 켜짐).
+            deskew: true,
             denoise: false,
             binarize: false,
             output_mode: OutputMode::default(),
@@ -137,10 +138,12 @@ impl OcrDraft {
         if let Some(m) = v["output_mode"].as_str() {
             self.output_mode = OutputMode::parse(m);
         }
+        // 한국어판: 예전(표시 2 전) 설정은 보정 값을 새 기본(기울기 펴기 켬)으로 맞춘다.
+        let kr2 = v["kr_ocr"].as_u64().is_some_and(|n| n >= 2);
         for (key, flag) in
             [("auto_rotate", &mut self.auto_rotate), ("deskew", &mut self.deskew), ("denoise", &mut self.denoise), ("binarize", &mut self.binarize)]
         {
-            if let Some(on) = v[key].as_bool() {
+            if let Some(on) = v[key].as_bool().filter(|_| kr2) {
                 *flag = on;
             }
         }
@@ -706,6 +709,10 @@ impl PdfCraftApp {
         settings.output_mode = OutputMode::Searchable;
         settings.skip_text_pages = false;
         settings.native_text_only = false;
+        // 찾기용으로는 기울기만 펴고(흑백 처리는 한글을 오히려 망친다) 그림 크기는 그대로 읽는다.
+        settings.deskew = true;
+        settings.binarize = false;
+        settings.denoise = false;
         self.find_after_ocr = Some(doc);
         self.start_ocr_pages(ctx, doc, &chosen, settings, false);
     }
