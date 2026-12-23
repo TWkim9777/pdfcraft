@@ -31,7 +31,8 @@ jobs:
             $upstreamLines = if (Test-Path $upstreamPath) { [System.IO.File]::ReadAllLines($upstreamPath, $utf8NoBom) } else { @() }
             $localLines = [System.IO.File]::ReadAllLines((Resolve-Path "locales/ko/pdfcraft.tsv").Path, $utf8NoBom)
 
-            $overrideMap = @{}
+            # PowerShell 기본 해시테이블은 대소문자를 구분하지 않아 'All tools'와 'All Tools'가 한 줄로 합쳐졌음. 대소문자 구분으로 바꿈.
+            $overrideMap = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
             $overrideOrder = New-Object System.Collections.Generic.List[string]
             foreach ($line in $localLines) {
               if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith("#")) { continue }
@@ -43,7 +44,7 @@ jobs:
               }
             }
 
-            $usedKeys = @{}
+            $usedKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
             $merged = New-Object System.Collections.Generic.List[string]
             $replaced = 0
             foreach ($line in $upstreamLines) {
@@ -56,7 +57,7 @@ jobs:
                 $key = "$($cols[0])`t$($cols[1])"
                 if ($overrideMap.ContainsKey($key)) {
                   $merged.Add($overrideMap[$key])
-                  $usedKeys[$key] = $true
+                  [void]$usedKeys.Add($key)
                   $replaced++
                   continue
                 }
@@ -66,7 +67,7 @@ jobs:
 
             $added = 0
             foreach ($key in $overrideOrder) {
-              if (-not $usedKeys.ContainsKey($key)) {
+              if (-not $usedKeys.Contains($key)) {
                 $merged.Add($overrideMap[$key])
                 $added++
               }
@@ -212,6 +213,7 @@ jobs:
           Copy-Item target/x86_64-pc-windows-msvc/release/pdfcraft.exe dist/portable/
           Copy-Item target/x86_64-pc-windows-msvc/release/pdfcraft-cli.exe dist/portable/
           Copy-Item dist/update-pdfcraft-kr.cmd dist/portable/
+          Copy-Item packaging/windows/combine-pdf-kr.ps1 dist/portable/
           Copy-Item dist/.release-tag.txt dist/portable/
           Copy-Item packaging/windows/portable.txt dist/portable/
           Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE dist/portable/
@@ -235,6 +237,7 @@ jobs:
             ### 다운로드
             1. **사용자 설치 파일 (`pdfcraft-kr-*-setup.exe`)**: 최초 1회 설치용입니다. 관리자 권한 없이 `%LOCALAPPDATA%\Programs\PdfCraft`에 설치되며 시작 메뉴 등록, `.pdf` 기본 앱 설정, 실행 중인 구버전 자동 종료 후 덮어쓰기를 지원합니다.
             2. **원클릭 업데이트 (`update-pdfcraft-kr.cmd`)**: 이미 설치된 환경에서 실행 파일(`pdfcraft.exe`)만 몇 초 만에 최신판으로 교체합니다. (`setup.exe`로 설치하면 시작 메뉴의 **PDF크래프트 최신 업데이트**로도 바로 실행할 수 있습니다.)
+            탐색기에서 PDF 여러 개를 골라 오른쪽 클릭 > **보내기 > PDF 하나로 합치기**를 누르면 프로그램을 열지 않고 하나로 합쳐집니다(setup.exe로 설치한 경우).
             3. **포터블 압축 파일 (`pdfcraft-kr-*-portable.zip`)**: 설치 없이 압축만 풀어 쓰는 버전입니다. 폴더 안의 `update-pdfcraft-kr.cmd`로 포터블 폴더 자체 업데이트도 가능합니다.
 
             원본(ArtCraft) 업데이트 확인은 꺼 두었습니다. 원본 설치 파일을 실행하면 한국어판을 덮어쓰니 이 페이지의 파일만 쓰세요.

@@ -33,9 +33,14 @@ Source: "..\..\LICENSE-APACHE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\assets\app-icon\LICENSE-document.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\assets\fonts\OFL-*.txt"; DestDir: "{app}\fonts"; Flags: ignoreversion
+Source: "combine-pdf-kr.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\dist\update-pdfcraft-kr.cmd"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\..\dist\.release-tag.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autoprograms}\{#MyAppName} 최신 업데이트"; Filename: "{app}\update-pdfcraft-kr.cmd"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{usersendto}\PDF 하나로 합치기"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\combine-pdf-kr.ps1"""; IconFilename: "{app}\{#MyAppExeName}"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\{#MyAppExeName}"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName}"; Flags: uninsdeletekey
