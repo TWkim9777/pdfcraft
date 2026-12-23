@@ -180,20 +180,14 @@ jobs:
           & "$dest/tesseract.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "tesseract가 실행되지 않음(DLL 누락 가능)" }
           & "$dest/tesseract.exe" --list-langs
-          # 한글 그림을 하나 그려서 실제로 읽히는지 본다.
-          Add-Type -AssemblyName System.Drawing
-          $bmp = New-Object System.Drawing.Bitmap 900, 160
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.Clear([System.Drawing.Color]::White)
-          $font = New-Object System.Drawing.Font 'Malgun Gothic', 40
-          $g.DrawString('대장균군 음성 적합', $font, [System.Drawing.Brushes]::Black, 20, 40)
-          $g.Dispose()
-          $png = Join-Path $env:RUNNER_TEMP 'kr-ocr-test.png'
-          $bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
-          $env:TESSDATA_PREFIX = "$dest/tessdata"
-          $read = & "$dest/tesseract.exe" $png - -l kor+eng 2>$null | Out-String
+          # 저장소에 넣어 둔 한글 시험 그림(가짜 문구)이 실제로 읽히는지 본다.
+          $env:TESSDATA_PREFIX = (Resolve-Path "$dest/tessdata").Path
+          $outBase = Join-Path $env:RUNNER_TEMP 'kr-ocr-test'
+          & "$dest/tesseract.exe" packaging/windows/ocr-test-kr.png $outBase -l kor+eng --psm 6
+          $read = Get-Content "$outBase.txt" -Raw -Encoding utf8
           Write-Host "글자 인식 시험: $read"
           if (($read -replace '\s', '') -notmatch '대장균군') { throw "한글 글자 인식 시험 실패" }
+          Remove-Item Env:TESSDATA_PREFIX
           $size = (Get-ChildItem -Recurse $dest | Measure-Object -Property Length -Sum).Sum
           Write-Host ("tesseract 폴더 크기: {0:N1} MB" -f ($size / 1MB))
       - name: 버전 및 릴리스 태그 계산
