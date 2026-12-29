@@ -258,6 +258,57 @@ impl OcrPage {
     }
 }
 
+/// 한국어판: 찾기용으로 두 번 읽을 때의 해상도와 언어([`OcrJob::run_for_find`]). 가짜 서류 16종(확인 단어 546개)에서
+/// 300 dpi 한글+영어로 한 번 읽으면 421개, 이 두 번을 합치면 505개를 찾았다. 한글로만 읽으면 영어를 절반 넘게
+/// 놓쳐서 한 번은 영어를 같이 읽는다.
+#[cfg(not(target_arch = "wasm32"))]
+const FIND_READINGS: [(f32, &str); 2] = [(150.0, "ko+en"), (250.0, "ko")];
+
+/// 한국어판: 한 페이지를 읽은 결과. `first`는 화면에서 고르고 복사하는 글자이고, `second`는 찾기 때문에 한 번 더
+/// 읽었을 때만 있으며 찾을 때만 쓴다([`OcrJob::run_for_find`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageReading {
+    pub first: OcrPage,
+    pub second: Option<OcrPage>,
+}
+
+/// 한 번만 읽은 페이지.
+impl From<OcrPage> for PageReading {
+    fn from(first: OcrPage) -> PageReading {
+        PageReading { first, second: None }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl PageReading {
+    /// 한쪽을 못 읽었으면 읽은 쪽만 쓴다. 두 번째에만 글자가 있는 자리는 첫 번째에도 채워서, 거기서 찾은 말을
+    /// 화면에 표시할 수 있게 한다.
+    fn new(first: OcrPage, second: Option<OcrPage>) -> PageReading {
+        let Some(second) = second.filter(|s| s.skipped.is_none() && !s.words.is_empty()) else { return first.into() };
+        if first.skipped.is_some() || first.words.is_empty() {
+            return second.into();
+        }
+        let mut first = first;
+        let taken: Vec<[f32; 4]> = first.words.iter().map(word_bounds).collect();
+        first.words.extend(second.words.iter().filter(|w| covered(word_bounds(w), &taken) < EMPTY_SPOT).cloned());
+        PageReading { first, second: Some(second) }
+    }
+}
+
+/// 다른 읽기의 글자가 이만큼도 덮지 않은 자리는 빈 자리로 본다.
+#[cfg(not(target_arch = "wasm32"))]
+const EMPTY_SPOT: f32 = 0.1;
+
+/// 놓인 글자의 네 꼭짓점을 감싸는 네모(문서 좌표).
+#[cfg(not(target_arch = "wasm32"))]
+fn word_bounds(w: &PlacedWord) -> [f32; 4] {
+    let xs = [0.0, w.across[0], w.up[0], w.across[0] + w.up[0]].map(|d| (w.origin[0] + d) as f32);
+    let ys = [0.0, w.across[1], w.up[1], w.across[1] + w.up[1]].map(|d| (w.origin[1] + d) as f32);
+    let low = |v: [f32; 4]| v.into_iter().fold(f32::INFINITY, f32::min);
+    let high = |v: [f32; 4]| v.into_iter().fold(f32::NEG_INFINITY, f32::max);
+    [low(xs), low(ys), high(xs), high(ys)]
+}
+
 /// The engines a job reads with: one primary and, for ensemble strategies, an optional
 /// secondary.
 pub struct Recognizers {
@@ -708,6 +759,7 @@ pub struct OcrGuard {
 }
 
 /// Everything recognition needs from a document, detached from the session.
+#[derive(Clone)]
 pub struct OcrJob {
     bytes: Arc<Vec<u8>>,
     password: Option<String>,
@@ -807,6 +859,31 @@ impl OcrJob {
                 Some(Err(skipped)) => out.push(skipped),
                 Some(Ok(shot)) => out.push(shot.read(recognizers)),
             }
+        }
+        progress(total, total);
+        out
+    }
+
+    /// 한국어판: 찾기용으로 페이지마다 두 번 읽는다. 스캔본의 '대 표 자'처럼 벌려 쓴 한글은 한글+영어로 읽으면
+    /// 영어로 잘못 읽기 쉬운데, 틀리는 곳이 크기와 언어마다 달라서 둘 중 하나는 맞는 때가 많다.
+    /// 해상도와 언어는 설정 대신 [`FIND_READINGS`]를 쓰고, 둘을 동시에 돌린다. 첫 번째 읽기가 놓친 자리의 글자는
+    /// 두 번째 읽기에서 채운다. 결과는 [`search_texts_for`]에 그대로 넘긴다.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn run_for_find(&self, recognizers: &Recognizers, mut progress: impl FnMut(usize, usize) -> bool) -> Vec<PageReading> {
+        let total = self.pages.len();
+        let [mut first, mut second] = FIND_READINGS.map(|(dpi, language)| {
+            let settings = OcrSettings { dpi, language: language.into(), ..self.settings.clone() };
+            OcrJob { settings, ..self.clone() }.steps()
+        });
+        let read = |shot: Result<OcrShot, OcrPage>| shot.map_or_else(|skipped| skipped, |shot| shot.read(recognizers));
+        let mut out = Vec::new();
+        while progress(first.done(), total) {
+            let (Some(a), Some(b)) = (first.next_page(), second.next_page()) else { break };
+            let (a, b) = std::thread::scope(|scope| {
+                let b = scope.spawn(|| read(b));
+                (read(a), b.join().ok())
+            });
+            out.push(PageReading::new(a, b));
         }
         progress(total, total);
         out
@@ -1888,6 +1965,86 @@ mod tests {
         assert!(fake.calls() > 0, "the engine handed in read the page");
     }
 
+    /// 한국어판: 찾기용으로는 한 페이지를 크기와 언어를 달리해 두 번 읽고, 한쪽에만 있는 자리는 첫 번째 읽기에
+    /// 채운다. 한쪽을 못 읽으면 읽은 쪽만 쓴다.
+    #[test]
+    fn reading_for_find_reads_twice_and_fills_the_gaps() {
+        /// 첫 번째(한글+영어)는 왼쪽 위 글자만, 두 번째(한글)는 그 자리와 다른 자리를 읽는다.
+        struct ByLanguage {
+            first_fails: bool,
+        }
+        impl Recognizer for ByLanguage {
+            fn id(&self) -> &'static str {
+                "fake"
+            }
+            fn available(&self) -> bool {
+                true
+            }
+            fn languages(&self) -> Vec<(String, String)> {
+                Vec::new()
+            }
+            fn recognize(
+                &self,
+                image: &pdfcraft_ocr::OcrImage,
+                options: &pdfcraft_ocr::RecognizeOptions,
+            ) -> Result<Vec<pdfcraft_ocr::Line>, OcrError> {
+                let (w, h) = (image.width() as f32, image.height() as f32);
+                let word = |text: &str, x: f32| pdfcraft_ocr::Word::new(text, [w * x, h * 0.1, w * (x + 0.1), h * 0.12], "fake");
+                let words = match options.language.as_str() {
+                    "ko" => vec![word("대표자", 0.1), word("사유", 0.6)],
+                    _ if self.first_fails => return Err(OcrError::Process("no".into())),
+                    _ => vec![word("CHHE", 0.1)],
+                };
+                Ok(vec![pdfcraft_ocr::Line { words }])
+            }
+        }
+        let mut s = Session::new();
+        let bytes = s.create_blank(595.0, 842.0, 2).unwrap();
+        let id = s.open("t.pdf", None, bytes.clone(), None).unwrap();
+        let read = |first_fails: bool| {
+            let r = Recognizers { primary: Arc::new(ByLanguage { first_fails }), secondary: None };
+            s.ocr_job(id, &[], OcrSettings::default()).unwrap().run_for_find(&r, |_, _| true)
+        };
+        let both = read(false);
+        assert_eq!(both.iter().map(|p| p.first.page).collect::<Vec<_>>(), [0, 1]);
+        assert_eq!(both[0].first.text(), "CHHE 사유", "the misread word stays, the empty spot is filled");
+        let texts = search_texts_for(bytes, None, &both).unwrap();
+        let found = |query: &str| texts[0].text.find_in_both(&texts[0].read, query, false, false).len();
+        assert_eq!(found("대표자"), 1);
+        assert_eq!(found("사유"), 1, "in both readings now, marked once");
+        let one = read(true);
+        assert_eq!(one[1].first.text(), "대표자 사유");
+        assert_eq!((one[1].first.skipped.clone(), one[1].second.clone()), (None, None));
+    }
+
+    /// 한국어판: 넓게 벌려 쓴 칸 이름이 위아래로 늘어서면 문서의 글자층은 단으로 나눠 읽는다. 찾기는 읽은 줄 그대로
+    /// 이어 보므로 그래도 찾는다.
+    #[test]
+    fn wide_labels_stacked_like_columns_are_found_row_by_row() {
+        let labels = ["대표자", "발급번호", "검토의견", "연락처", "소재지"];
+        let mut words = Vec::new();
+        for (row, label) in labels.iter().enumerate() {
+            let count = label.chars().count();
+            for (i, letter) in label.chars().enumerate() {
+                let origin = [60.0 + 90.0 * i as f64 / (count - 1) as f64, 700.0 - 20.0 * row as f64];
+                words.push(PlacedWord {
+                    text: letter.to_string(),
+                    origin,
+                    across: [9.0, 0.0],
+                    up: [0.0, 9.0],
+                    confidence: None,
+                    source: "fake".into(),
+                });
+            }
+        }
+        let bytes = Session::new().create_blank(595.0, 842.0, 1).unwrap();
+        let page = OcrPage { page: 0, words, already_on_page: 0, skipped: None, notes: Vec::new() };
+        let texts = search_texts_for(bytes, None, &[page.into()]).unwrap();
+        for label in labels {
+            assert_eq!(texts[0].text.find_in_both(&texts[0].read, label, false, false).len(), 1, "{label}");
+        }
+    }
+
     /// Skip-files: a file that already has text is passed over entirely — the engine never
     /// runs, the original bytes come back, and the result is its own skipped bucket.
     #[test]
@@ -2544,23 +2701,80 @@ mod tests {
     }
 }
 
+/// 한국어판: 찾기용 글자층 한 페이지([`search_texts_for`]).
+#[derive(Clone, Debug)]
+pub struct FindText {
+    pub page: usize,
+    /// 화면에서 고르고 복사하는 글자층(원래 글자와 첫 번째로 읽은 글자).
+    pub text: pdfcraft_render::PageText,
+    /// 찾을 때만 함께 보는 글자: 읽은 것을 모두 읽은 줄 그대로 이어 붙였다([`as_read`]).
+    pub read: pdfcraft_render::PageText,
+}
+
 /// 한국어판: 찾기 전용 글자 인식 결과. `found`를 문서의 복사본에만 넣고, 그 페이지들의 글자층을
 /// 다시 읽어 돌려준다. 원본 문서는 건드리지 않으니 저장할 것도 생기지 않고, 위치는 실제로
 /// 넣었을 때와 같다(이미 있던 글자도 함께 들어 있다).
-pub fn search_texts_for(bytes: Arc<Vec<u8>>, password: Option<&str>, found: &[OcrPage]) -> Result<Vec<(usize, pdfcraft_render::PageText)>, String> {
+pub fn search_texts_for(bytes: Arc<Vec<u8>>, password: Option<&str>, found: &[PageReading]) -> Result<Vec<FindText>, String> {
     let mut scratch = Session::new();
     let id = scratch.open("search-copy.pdf", None, bytes, password).map_err(|e| e.to_string())?;
     let guard = scratch.ocr_guard(id).ok_or("the copy could not be read")?;
-    scratch.apply_ocr_checked(id, found, &guard)?;
+    let first: Vec<OcrPage> = found.iter().map(|f| f.first.clone()).collect();
+    scratch.apply_ocr_checked(id, &first, &guard)?;
     let doc = scratch.get(id).ok_or("the copy could not be read")?;
     let config = pdfcraft_render::RenderConfig { password: password.map(Arc::from), ..Default::default() };
     let mut renderer = pdfcraft_render::PageRenderer::new(doc.bytes.clone(), config);
     let mut out = Vec::new();
-    for page in found.iter().filter(|p| p.skipped.is_none() && !p.words.is_empty()).map(|p| p.page) {
+    for reading in found.iter().filter(|r| r.first.skipped.is_none() && !r.first.words.is_empty()) {
+        let page = reading.first.page;
         let request = pdfcraft_render::RenderRequest { page, kind: pdfcraft_render::RequestKind::Text, scale: 1.0, ..Default::default() };
-        if let Some(text) = renderer.render(request).text {
-            out.push((page, (*text).clone()));
+        if let (Some(text), Some(info)) = (renderer.render(request).text, doc.info.pages.get(page)) {
+            out.push(FindText { page, text: (*text).clone(), read: as_read(reading, info) });
         }
     }
     Ok(out)
+}
+
+/// 읽은 글자를 읽은 줄 그대로 이은 글자층. 문서의 글자층은 자리만 보고 줄을 다시 나누는데, '검    토    의    견'처럼
+/// 넓게 벌려 쓴 칸 이름이 위아래로 늘어서 있으면 여러 단으로 보고 '검 토'와 '의 견'을 떼어 놓아 찾지 못했다.
+fn as_read(reading: &PageReading, info: &PageInfo) -> pdfcraft_render::PageText {
+    let mut out = pdfcraft_render::PageText::default();
+    let mut line = 0u32;
+    for page in std::iter::once(&reading.first).chain(&reading.second) {
+        let mut previous: Option<&PlacedWord> = None;
+        for word in &page.words {
+            if previous.is_none_or(|p| !same_row(p, word)) {
+                line = line.saturating_add(1);
+            }
+            previous = Some(word);
+            let letters: Vec<char> = word.text.chars().collect();
+            let count = letters.len() as f64;
+            for (i, letter) in letters.into_iter().enumerate() {
+                // 낱말 네모를 글자 수로 고르게 나눈다. 왼쪽 아래부터 시계 반대 방향.
+                let corner = |along: f64, up: f64| {
+                    let at = |k: usize| (word.origin[k] + word.across[k] * along / count + word.up[k] * up) as f32;
+                    info.user_to_view(at(0), at(1))
+                };
+                let (left, right) = (i as f64, i as f64 + 1.0);
+                let quad = [corner(left, 0.0), corner(right, 0.0), corner(right, 1.0), corner(left, 1.0)];
+                let span = |k: usize| quad.iter().map(|p| p[k]).fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v)));
+                let ((x0, x1), (y0, y1)) = (span(0), span(1));
+                let (dx, dy) = (quad[1][0] - quad[0][0], quad[1][1] - quad[0][1]);
+                let length = dx.hypot(dy).max(1e-6);
+                let direction = [dx / length, dy / length];
+                out.glyphs.push(pdfcraft_render::TextGlyph { text: letter.to_string(), rect: [x0, y0, x1, y1], quad, direction });
+                out.line_of.push(line);
+                out.space_before.push(i == 0);
+            }
+        }
+    }
+    out
+}
+
+/// 이어서 읽은 두 낱말이 같은 줄인지: 뒤 낱말이 앞 낱말의 오른쪽에 있고 높이가 반 글자 넘게 어긋나지 않는다.
+fn same_row(before: &PlacedWord, after: &PlacedWord) -> bool {
+    let step = [after.origin[0] - before.origin[0], after.origin[1] - before.origin[1]];
+    let along = |v: [f64; 2]| step[0] * v[0] + step[1] * v[1];
+    let height = |w: &PlacedWord| w.up[0].hypot(w.up[1]);
+    let up = height(before).max(1e-6);
+    along(before.across) > 0.0 && (along(before.up) / up).abs() < 0.5 * up.max(height(after))
 }

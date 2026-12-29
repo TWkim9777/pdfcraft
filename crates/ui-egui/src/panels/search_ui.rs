@@ -53,6 +53,12 @@ impl DisplayOrder<Hit> for Results {
 
 impl ItemSource<Hit> for Results {}
 
+/// 한국어판: 띄어쓰기와 대소문자를 빼면 같은 글자인지.
+fn same_letters(a: &str, b: &str) -> bool {
+    let letters = |s: &str| s.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).collect::<String>();
+    letters(a) == letters(b)
+}
+
 /// Draw the Search panel with its query, options, progress and clickable result excerpts.
 pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> PanelResult {
     let result = PanelResult::default();
@@ -132,7 +138,11 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> PanelResult {
                 let n = text.glyphs.len();
                 let range = &m.range;
                 let before = flat(text.text_of(range.start.saturating_sub(CONTEXT)..range.start.min(n)));
-                let hit = flat(text.text_of(range.start.min(n)..range.end.min(n)));
+                let mut hit = flat(text.text_of(range.start.min(n)..range.end.min(n)));
+                // 한국어판: 다른 읽기에서만 찾은 말은 화면 글자가 틀린 자리라, 틀린 글자 대신 찾은 말을 보여 준다.
+                if view.find_ocr.read_for(m.page, text).is_some() && !same_letters(&hit, &find.case_query) {
+                    hit = flat(find.case_query.clone());
+                }
                 let after = flat(text.text_of(range.end.min(n)..range.end.saturating_add(CONTEXT).min(n)));
                 let name = format!("…{before} {hit} {after}…");
                 ListRow::new(Label::Empty)

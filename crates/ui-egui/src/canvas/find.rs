@@ -65,6 +65,22 @@ impl Find {
     }
 }
 
+/// `page`에서 찾은 글자 범위(글자층이 아직 없으면 `None`). 한국어판: 찾기용으로 읽은 스캔 페이지는 읽은 것
+/// 모두에서 찾는다([`super::FindOcr::read_for`]).
+fn page_hits(
+    texts: &std::collections::HashMap<usize, std::sync::Arc<pdfcraft_render::PageText>>,
+    ocr: &super::FindOcr,
+    page: usize,
+    query: &str,
+    options: FindOptions,
+) -> Option<Vec<Range<usize>>> {
+    let text = texts.get(&page)?;
+    Some(match ocr.read_for(page, text) {
+        Some(also) => text.find_in_both(also, query, options.match_case, options.whole_word),
+        None => text.find_opts(query, options.match_case, options.whole_word),
+    })
+}
+
 /// The longest selection ⌘F takes as the search text, in characters: a selection past a few
 /// lines is not something one looks for.
 const FIND_PHRASE_MAX: usize = 200;
@@ -149,8 +165,8 @@ impl DocView {
         pages.sort();
         let mut reveal = false;
         for &p in &pages {
-            if let Some(text) = self.session.texts.get(&p) {
-                reveal |= f.matches.set_page(p, text.find_opts(&f.case_query, f.options.match_case, f.options.whole_word));
+            if let Some(hits) = page_hits(&self.session.texts, &self.find_ocr, p, &f.case_query, f.options) {
+                reveal |= f.matches.set_page(p, hits);
             }
         }
         let covering = selected.and_then(|(page, glyphs)| {
@@ -167,11 +183,12 @@ impl DocView {
     }
 
     pub(super) fn refresh_find_page(&mut self, page: usize) {
-        let (Some(f), Some(text)) = (self.find.as_mut(), self.session.texts.get(&page)) else { return };
+        let Some(f) = self.find.as_mut() else { return };
         if f.case_query.trim().is_empty() {
             return;
         }
-        let reveal = f.matches.set_page(page, text.find_opts(&f.case_query, f.options.match_case, f.options.whole_word));
+        let Some(hits) = page_hits(&self.session.texts, &self.find_ocr, page, &f.case_query, f.options) else { return };
+        let reveal = f.matches.set_page(page, hits);
         let target = f.matches.current_match().map(|m| m.page).filter(|_| reveal);
         if let Some(p) = target {
             self.flash_match(p);

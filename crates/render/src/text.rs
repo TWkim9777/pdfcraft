@@ -186,6 +186,13 @@ impl PageText {
         search::find(self, needle, case_sensitive, whole_words, limit)
     }
 
+    /// 한국어판: 같은 페이지를 다르게 읽은 `other`에서도 함께 찾는다. 스캔본은 읽을 때마다 틀리는 곳이 달라서,
+    /// 한쪽에라도 있으면 찾은 것으로 친다. `other`에서 찾은 곳은 이 글자층의 같은 자리 글자로 옮겨 돌려주고,
+    /// 이미 찾은 자리와 겹치면 뺀다.
+    pub fn find_in_both(&self, other: &PageText, needle: &str, case_sensitive: bool, whole_words: bool) -> Vec<std::ops::Range<usize>> {
+        search::find_in_both(self, other, needle, case_sensitive, whole_words)
+    }
+
     /// Glyph ranges of the matches a character matcher finds in the page text (words and lines
     /// separated by one space, original case). Used for pattern search (Search & Redact).
     pub fn find_with(&self, matcher: impl Fn(&[char]) -> Vec<std::ops::Range<usize>>) -> Vec<std::ops::Range<usize>> {

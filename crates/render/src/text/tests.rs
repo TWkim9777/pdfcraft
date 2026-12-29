@@ -4512,3 +4512,23 @@ fn hangul_is_found_whatever_its_spacing() {
     assert_eq!(t.find_opts("군음성", false, false), vec![3..6]);
     assert!(t.find_opts("대장균군음성x", false, false).is_empty());
 }
+
+#[test]
+fn a_word_only_the_second_reading_has_is_found_where_the_first_misread_it() {
+    // 한국어판: 스캔본을 두 번 읽어 '대 표 자'를 첫 번째가 'CH HE'로 틀리게 읽어도 그 자리를 찾는다.
+    let mut first = Vec::new();
+    word(&mut first, "CH", 10.0, 10.0, 6.0);
+    word(&mut first, "HE", 60.0, 10.0, 6.0);
+    word(&mut first, "홍길동", 160.0, 10.0, 6.0);
+    word(&mut first, "대표자변경", 10.0, 60.0, 6.0);
+    let mut second = Vec::new();
+    word(&mut second, "대", 11.0, 10.0, 6.0);
+    word(&mut second, "표자", 60.0, 10.0, 6.0);
+    word(&mut second, "대표자변경", 10.0, 60.0, 6.0);
+    word(&mut second, "빈자리", 300.0, 200.0, 6.0);
+    let (first, second) = (layout(first), layout(second));
+    let hits = first.find_in_both(&second, "대표자", false, false);
+    assert_eq!(hits.iter().map(|h| first.text_of(h.clone())).collect::<Vec<_>>(), ["CH HE", "대표자"], "both readings' hits, each place once");
+    assert_eq!(first.find_in_both(&second, "홍길동", false, false).len(), 1, "only the first reading has it");
+    assert!(first.find_in_both(&second, "빈자리", false, false).is_empty(), "nothing on the page to mark there");
+}

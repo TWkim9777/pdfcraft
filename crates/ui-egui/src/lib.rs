@@ -636,7 +636,7 @@ pub struct PdfCraftApp {
     pub ocr_run: Option<ocr_ui::OcrRun>,
     pub ocr_batch: Option<std::sync::Arc<JobCount>>,
     /// Pages being recognized, by document.
-    pub(crate) ocr_runs: Queue<DocId, Result<Vec<pdfcraft_engine::ocr::OcrPage>, String>>,
+    pub(crate) ocr_runs: Queue<DocId, Result<Vec<pdfcraft_engine::ocr::PageReading>, String>>,
     /// Recognize Text in Multiple Files: the batch's summary.
     pub(crate) ocr_batches: Queue<(), String>,
     /// The web build's files being read in Web Workers (progress in `ocr_batch`).

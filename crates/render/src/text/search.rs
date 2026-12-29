@@ -94,6 +94,44 @@ pub(super) fn find(page: &PageText, query: &str, sensitive: bool, whole_words: b
     kept
 }
 
+/// [`PageText::find_in_both`].
+pub(super) fn find_in_both(page: &PageText, other: &PageText, query: &str, sensitive: bool, whole_words: bool) -> Vec<Range<usize>> {
+    let mut hits = find(page, query, sensitive, whole_words, usize::MAX);
+    for hit in find(other, query, sensitive, whole_words, usize::MAX) {
+        let Some(place) = same_place(page, other, hit) else { continue };
+        if hits.iter().all(|h| h.end <= place.start || place.end <= h.start) {
+            hits.push(place);
+        }
+    }
+    hits.sort_by_key(|h| h.start);
+    hits
+}
+
+/// `other`의 글자 `hit`이 놓인 자리에 있는 `page`의 글자 범위. 가운데가 그 자리 안에 드는 글자를 고르고,
+/// 여러 줄에 걸치면 가장 많이 겹친 줄만 쓴다. 그 자리에 글자가 없으면 `None`.
+fn same_place(page: &PageText, other: &PageText, hit: Range<usize>) -> Option<Range<usize>> {
+    let bounds = other
+        .glyphs
+        .get(hit)?
+        .iter()
+        .filter(|g| !g.text.trim().is_empty())
+        .map(|g| g.rect)
+        .reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+    // 줄 번호마다 (글자 수, 첫 글자, 끝 글자).
+    let mut lines: std::collections::BTreeMap<u32, (usize, usize, usize)> = std::collections::BTreeMap::new();
+    for (i, (g, &line)) in page.glyphs.iter().zip(&page.line_of).enumerate() {
+        let [x0, y0, x1, y1] = g.rect;
+        let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        // NaN은 어느 비교도 통과하지 못해 빠진다.
+        if !g.text.trim().is_empty() && cx >= bounds[0] && cx <= bounds[2] && cy >= bounds[1] && cy <= bounds[3] {
+            let at = lines.entry(line).or_insert((0, i, i));
+            *at = (at.0.saturating_add(1), at.1.min(i), at.2.max(i));
+        }
+    }
+    let (_, first, last) = lines.into_values().max_by_key(|&(count, first, _)| (count, std::cmp::Reverse(first)))?;
+    Some(first..last.checked_add(1)?)
+}
+
 /// 한글 글자(음절·자모·호환 자모).
 fn is_hangul(c: char) -> bool {
     matches!(c, '\u{AC00}'..='\u{D7A3}' | '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}')

@@ -159,6 +159,8 @@ pub type PageMarks = Vec<(usize, Vec<[f64; 8]>)>;
 pub(crate) struct FindOcr {
     /// 읽은 페이지의 글자층(원래 글자 + 그림 속 글자). 문서 내용이 바뀌면 버린다.
     pub(crate) texts: std::collections::HashMap<usize, Arc<pdfcraft_render::PageText>>,
+    /// 찾을 때만 함께 보는 글자(두 번 읽은 것 모두). 고르거나 복사하는 글자는 `texts`다.
+    pub(crate) reads: std::collections::HashMap<usize, Arc<pdfcraft_render::PageText>>,
     /// 이미 살펴봤거나 읽은 페이지(다시 읽지 않는다).
     pub(crate) tried: std::collections::HashSet<usize>,
     /// 위 두 가지가 맞는 문서 내용 세대.
@@ -169,6 +171,15 @@ pub(crate) struct FindOcr {
     pub(crate) progress: Option<(usize, usize)>,
     /// 찾기 창에서 취소를 눌렀다.
     pub(crate) cancel_clicked: bool,
+}
+
+impl FindOcr {
+    /// `page`에서 찾을 때만 함께 보는 글자. 화면이 쓰는 글자층 `text`가 찾기용으로 읽은 바로 그것일 때만 준다(문서가 바뀌어 새로
+    /// 읽힌 글자에 옛 읽기를 맞춰 보지 않게).
+    pub(crate) fn read_for(&self, page: usize, text: &Arc<pdfcraft_render::PageText>) -> Option<&pdfcraft_render::PageText> {
+        self.texts.get(&page).filter(|read| Arc::ptr_eq(read, text))?;
+        self.reads.get(&page).map(Arc::as_ref)
+    }
 }
 
 pub struct DocView {

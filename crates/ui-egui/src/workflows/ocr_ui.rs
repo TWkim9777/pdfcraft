@@ -12,7 +12,7 @@ use craft::ui::display::Text;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 use craft::ui::runtime::env::Label;
 use pdfcraft_engine::DocId;
-use pdfcraft_engine::ocr::{EngineChoice, MergeStrategy, OcrGuard, OcrPage, OcrSettings, OutputMode};
+use pdfcraft_engine::ocr::{EngineChoice, MergeStrategy, OcrGuard, OcrPage, OcrSettings, OutputMode, PageReading};
 
 use super::job_count::JobCount;
 // PLAN: assumed `crate::notices::{set_progress, end_progress, ProgressKey, ProgressNotice}` from pdf-chrome-w19 (free functions taking the app).
@@ -639,6 +639,7 @@ impl PdfCraftApp {
         let view = &mut self.views[vi];
         if view.find_ocr.generation != generation {
             view.find_ocr.texts.clear();
+            view.find_ocr.reads.clear();
             view.find_ocr.tried.clear();
             view.find_ocr.generation = generation;
         }
@@ -709,7 +710,7 @@ impl PdfCraftApp {
         settings.output_mode = OutputMode::Searchable;
         settings.skip_text_pages = false;
         settings.native_text_only = false;
-        // 찾기용으로는 기울기만 펴고(흑백 처리는 한글을 오히려 망친다) 그림 크기는 그대로 읽는다.
+        // 찾기용으로는 기울기만 편다(흑백 처리는 한글을 오히려 망친다). 크기와 언어는 두 번 읽을 때 정해진 값을 쓴다.
         settings.deskew = true;
         settings.binarize = false;
         settings.denoise = false;
@@ -718,7 +719,7 @@ impl PdfCraftApp {
     }
 
     /// 한국어판: 찾기에서 읽은 결과를 찾기용 글자층으로 붙이고 찾기를 다시 돌린다. 문서는 그대로다.
-    fn land_find_ocr(&mut self, doc: DocId, result: Result<Vec<OcrPage>, String>) {
+    fn land_find_ocr(&mut self, doc: DocId, result: Result<Vec<PageReading>, String>) {
         self.find_after_ocr = None;
         for v in self.views.iter_mut().filter(|v| v.id == doc) {
             v.find_ocr.progress = None;
@@ -736,11 +737,12 @@ impl PdfCraftApp {
         let Some(document) = self.session.get(doc) else { return };
         match pdfcraft_engine::ocr::search_texts_for(document.bytes.clone(), document.password.as_deref(), &found) {
             Ok(texts) => {
-                let texts: Vec<_> = texts.into_iter().map(|(page, text)| (page, Arc::new(text))).collect();
+                let texts: Vec<_> = texts.into_iter().map(|t| (t.page, Arc::new(t.text), Arc::new(t.read))).collect();
                 for v in self.views.iter_mut().filter(|v| v.id == doc) {
-                    for (page, text) in &texts {
+                    for (page, text, read) in &texts {
                         v.find_ocr.texts.insert(*page, text.clone());
                         v.session.texts.insert(*page, text.clone());
+                        v.find_ocr.reads.insert(*page, read.clone());
                     }
                     v.rerun_find();
                 }
@@ -858,17 +860,20 @@ impl PdfCraftApp {
     ) {
         let reading = count.clone();
         let wake = self.wake.clone();
+        // 한국어판: 찾기 때문에 읽을 때만 두 번 읽는다. 문서에 넣는 글자는 한 번 읽은 것이다.
+        let finding = self.find_after_ocr == Some(id);
         // A failure is written on the worker thread: in the UI's language.
         let lang = crate::i18n::current();
         self.ocr_runs.submit(id, craft::host::queue::Priority::default(), move |_| {
             crate::i18n::set_current(lang);
             recognize_guarded(|| {
                 pdfcraft_engine::ocr::recognizers(&settings).map(|r| {
-                    job.run(&r, |done, total| {
+                    let progress = |done, total| {
                         reading.set(done, total);
                         wake.wake();
                         !reading.cancelled()
-                    })
+                    };
+                    if finding { job.run_for_find(&r, progress) } else { job.run(&r, progress).into_iter().map(PageReading::from).collect() }
                 })
             })
         });
@@ -1154,7 +1159,11 @@ impl PdfCraftApp {
             return;
         }
         #[cfg(target_arch = "wasm32")]
-        let finished = self.ocr_run.as_mut().and_then(|r| r.web_result.take());
+        let finished = self
+            .ocr_run
+            .as_mut()
+            .and_then(|r| r.web_result.take())
+            .map(|r| r.map(|pages| pages.into_iter().map(PageReading::from).collect::<Vec<_>>()));
         #[cfg(not(target_arch = "wasm32"))]
         let finished = self.ocr_runs.try_recv().map(|f| f.result);
         let finding = self.find_after_ocr == Some(doc);
@@ -1184,6 +1193,7 @@ impl PdfCraftApp {
             self.land_find_ocr(doc, result);
             return;
         }
+        let result = result.map(|pages| pages.into_iter().map(|p| p.first).collect::<Vec<_>>());
         // A run the user asked for: after any edit, undo or reload the page numbers and positions no
         // longer match, so the words would land on the wrong pages (or bring back removed text). A
         // failure is shown as it is: there are no words to discard.
@@ -1425,6 +1435,38 @@ mod tests {
         assert!(app.find_after_ocr.is_none());
     }
 
+    /// 한국어판: 칸 이름을 넓게 벌려 쓴 가짜 사업자등록증에서 붙여 쓴 말로 찾는다. tesseract가 없는 곳에서는 건너뛴다.
+    #[test]
+    fn kr_find_reads_widely_spaced_labels_in_a_scan() {
+        let Ok(pdf) = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packaging/windows/ocr-test-biz-wide.pdf")) else { return };
+        if pdfcraft_engine::ocr::recognizers(&OcrSettings::default()).is_err() {
+            return;
+        }
+        let ctx = egui::Context::default();
+        let mut app = PdfCraftApp::for_unit_tests();
+        app.open_bytes(&ctx, "biz.pdf", None, pdf).unwrap();
+        app.views[0].session.texts.insert(0, Arc::new(pdfcraft_render::PageText::default()));
+        app.views[0].open_find();
+        app.views[0].find.as_mut().unwrap().query = "사업장소재지".into();
+        app.views[0].rerun_find();
+        app.find_ocr_step(&ctx);
+        let started = std::time::Instant::now();
+        while app.find_after_ocr.is_some() && started.elapsed() < std::time::Duration::from_secs(120) {
+            app.poll_ocr(&ctx);
+            app.find_ocr_step(&ctx);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        for query in ["사업장소재지", "대표자", "사업의종류", "개업연월일", "홍길동", "example.com"] {
+            app.views[0].find.as_mut().unwrap().query = query.into();
+            app.views[0].rerun_find();
+            assert!(!app.views[0].find.as_ref().unwrap().matches.matches().is_empty(), "{query}");
+        }
+        // 문서가 바뀌어 글자층이 새로 읽히면 옛 읽기로는 찾지 않는다.
+        app.views[0].session.texts.insert(0, Arc::new(pdfcraft_render::PageText::default()));
+        app.views[0].rerun_find();
+        assert!(app.views[0].find.as_ref().unwrap().matches.matches().is_empty());
+    }
+
     /// A one-page PDF that is one picture covering the page.
     fn scan() -> Vec<u8> {
         let img = craft_image_codecs::Image::from_u8(8, 8, craft_image_codecs::ChannelLayout::Rgba, [250, 250, 250, 255].repeat(64)).unwrap();
@@ -1498,6 +1540,7 @@ mod tests {
 
     /// Puts `result` in the runs' queue as the job would, by running the host's waiting jobs.
     fn deliver(app: &PdfCraftApp, jobs: &ManualJobs, doc: DocId, result: Result<Vec<OcrPage>, String>) {
+        let result = result.map(|pages| pages.into_iter().map(PageReading::from).collect());
         app.ocr_runs.submit(doc, craft::host::queue::Priority::default(), move |_| result);
         jobs.run_all();
         assert!(app.ocr_runs.counts().finished > 0, "the result reached the queue");
